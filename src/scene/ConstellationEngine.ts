@@ -282,6 +282,7 @@ export class ConstellationEngine {
   private state: ConstellationSceneState;
   private isSoftwareGl = false;
   private manualRender = false;
+  private hideEnvelopeInFinale = false;
   private isDisposed = false;
   private isTabHidden = false;
   private frameId = 0;
@@ -338,7 +339,12 @@ export class ConstellationEngine {
     callbacks: ConstellationEngineCallbacks,
     startOptions:
       | boolean
-      | { playIntroOnStart?: boolean; startSealed?: boolean; manualRender?: boolean } = false,
+      | {
+          playIntroOnStart?: boolean;
+          startSealed?: boolean;
+          manualRender?: boolean;
+          hideEnvelopeInFinale?: boolean;
+        } = false,
   ) {
     this.container = container;
     this.state = initialState;
@@ -351,10 +357,16 @@ export class ConstellationEngine {
 
     const opts =
       typeof startOptions === 'boolean'
-        ? { playIntroOnStart: startOptions, startSealed: false, manualRender: false }
+        ? {
+            playIntroOnStart: startOptions,
+            startSealed: false,
+            manualRender: false,
+            hideEnvelopeInFinale: false,
+          }
         : startOptions;
 
     this.manualRender = Boolean(opts.manualRender);
+    this.hideEnvelopeInFinale = Boolean(opts.hideEnvelopeInFinale);
     this.isSoftwareGl = this.manualRender ? false : detectSoftwareWebGL();
     this.initScene(Boolean(opts.playIntroOnStart), Boolean(opts.startSealed));
     if (!this.manualRender) {
@@ -738,11 +750,11 @@ export class ConstellationEngine {
     let scale = 1.5;
 
     if (isPortrait) {
-      // Portrait phone/tablet: 3D star centered cleanly above story card
-      d = 5.8;
+      // Portrait phone/video: prominent 3D hero star centered cleanly above story card
+      d = 5.4;
       const halfH = d * tanHalf;
-      localY = halfH * 0.49;
-      scale = width < 440 ? 1.18 : 1.34;
+      localY = halfH * 0.50;
+      scale = width < 440 ? 1.32 : 1.72;
     } else {
       // Landscape desktop/tablet: 3D star centered cleanly above the card below
       d = 5.6;
@@ -783,6 +795,10 @@ export class ConstellationEngine {
     this.birthPlaying = false;
     this.finalRevealPlaying = false;
     this.introPlaying = false;
+    if (this.bloomPass) {
+      this.bloomPass.strength = 0.06;
+      this.bloomPass.threshold = 0.98;
+    }
     this.constellationRoot.rotation.y = 0;
     this.syncEnvelopeScale(this.state);
     this.envelope?.resetSealed();
@@ -937,7 +953,11 @@ export class ConstellationEngine {
       if (!isTree) node.triggerPulse();
     }
 
-    this.envelope?.startFinaleAppear();
+    if (!this.hideEnvelopeInFinale) {
+      this.envelope?.startFinaleAppear();
+    } else {
+      this.envelope?.hideImmediately();
+    }
     this.lines.setRevealProgress(0);
     this.lines.setFinaleHighlight(true);
     this.shapeBackdrop.sync(this.state.composition, this.state.stars, true);
@@ -1909,6 +1929,38 @@ export class ConstellationEngine {
     return this.renderer.domElement;
   }
 
+  /** Shows or hides the sealed envelope group during offscreen video intro/transitions. */
+  public setEnvelopeVisible(visible: boolean): void {
+    if (!this.envelope) return;
+    this.envelope.group.visible = visible;
+  }
+
+  /** Smooth cinematic orbit & gentle push-in around the completed constellation for MP4 finale showcase. */
+  public setManualFinaleShowcasePose(
+    zoomProgress01: number,
+    rotateRadians: number,
+    elevWave = 0,
+  ): void {
+    if (!this.renderer || this.isDisposed) return;
+    const { camPos, target } = this.cameraCtrl.getAdaptiveFinalePose();
+    const t = THREE.MathUtils.clamp(zoomProgress01, 0, 1);
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const zoomMul = THREE.MathUtils.lerp(1.0, 0.72, ease);
+    const dist = Math.max(4.6, (camPos.z - target.z) * zoomMul);
+    const swayX = Math.sin(t * Math.PI * 2) * 0.42;
+    const liftY = Math.sin(elevWave) * 0.55;
+    this.cameraCtrl.setCinematicPose(
+      target.x + swayX,
+      camPos.y + liftY,
+      target.z + dist,
+      target.x,
+      target.y + liftY * 0.25,
+      target.z,
+      true,
+    );
+    this.constellationRoot.rotation.y = rotateRadians;
+  }
+
   public getManualBirthDuration(): number {
     return this.birthDuration;
   }
@@ -1918,6 +1970,22 @@ export class ConstellationEngine {
   }
 
   private stepScene(dt: number): void {
+    if (this.bloomPass) {
+      const targetStrength = this.sealedMode ? 0.06 : 0.22;
+      const targetThreshold = this.sealedMode ? 0.98 : 0.88;
+      const k = 1 - Math.exp(-8 * dt);
+      this.bloomPass.strength = THREE.MathUtils.lerp(
+        this.bloomPass.strength,
+        targetStrength,
+        k,
+      );
+      this.bloomPass.threshold = THREE.MathUtils.lerp(
+        this.bloomPass.threshold,
+        targetThreshold,
+        k,
+      );
+    }
+
     if (this.sealedMode) {
       this.envelope?.update(this.elapsed, dt, 0, this.state.reducedMotion);
     } else if (this.birthPlaying) {
@@ -2062,7 +2130,7 @@ export class ConstellationEngine {
           this.birthBurst.trigger(_worldTmp, '#fde68a', '#ffffff');
         } else if (isTree && starP > 0.15 && !this.shapeRevealBursts.has(id)) {
           this.shapeRevealBursts.add(id);
-          node.triggerPulse();
+          // Skip heavy ring pulse on tree ornaments so the delicate spiral stays pure
         }
       });
 
@@ -2078,10 +2146,12 @@ export class ConstellationEngine {
         this.updateTreeCinematicCamera(fp, false);
       }
 
-      // Envelope reappears gently AFTER the camera finishes revealing the full glowing tree
-      const envDelay = isTree ? 5.2 : 1.65;
-      const envSec = Math.max(0, this.finalRevealElapsed - envDelay);
-      this.envelope?.update(this.elapsed, dt, envSec, this.state.reducedMotion);
+      // Envelope reappears gently AFTER the camera finishes revealing the full glowing tree (skip in video export)
+      if (!this.hideEnvelopeInFinale) {
+        const envDelay = isTree ? 5.2 : 1.65;
+        const envSec = Math.max(0, this.finalRevealElapsed - envDelay);
+        this.envelope?.update(this.elapsed, dt, envSec, this.state.reducedMotion);
+      }
 
       if (this.finalRevealElapsed >= this.finalRevealDuration) {
         this.finalRevealPlaying = false;

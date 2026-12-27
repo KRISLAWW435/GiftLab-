@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  ArrowRight,
+  Compass,
   Copy,
   Eye,
   FolderOpen,
@@ -17,13 +19,16 @@ import {
 } from '../scene/paletteConfig';
 import {
   isStarComplete,
+  type AgeMode,
   type ConstellationProject,
   type OccasionId,
 } from '../types/project';
 
 interface ProjectStartProps {
+  ageMode: AgeMode;
   projects: ConstellationProject[];
   loading: boolean;
+  onSwitchAgeMode: (mode: AgeMode) => void;
   onCreateProject: (project: ConstellationProject) => void;
   onOpenProject: (project: ConstellationProject) => void;
   onPreviewProject: (project: ConstellationProject) => void;
@@ -43,9 +48,13 @@ const DEFAULT_SHAPE_FOR_OCCASION: Record<OccasionId, string> = {
   custom: 'classic_tree',
 };
 
+const KID_QUICK_RECIPIENTS = ['мамы', 'папы', 'бабушки', 'лучшего друга', 'подруги', 'учителя'];
+
 export function ProjectStart({
+  ageMode,
   projects,
   loading,
+  onSwitchAgeMode,
   onCreateProject,
   onOpenProject,
   onPreviewProject,
@@ -59,6 +68,7 @@ export function ProjectStart({
   const [recipientInput, setRecipientInput] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const isKidMode = ageMode === 'kid';
   const activePreset =
     OCCASION_PRESETS.find((p) => p.id === selectedOccasion) ?? OCCASION_PRESETS[0];
   const activeShapeTpl =
@@ -100,153 +110,275 @@ export function ProjectStart({
           <span className="font-display text-xl sm:text-2xl font-bold tracking-tight text-gl-text whitespace-nowrap shrink-0">
             GiftLab
           </span>
-          <span className="text-sm text-gl-text-muted truncate">
-            Мастерская космических 3D-подарков
-          </span>
+
+          <div
+            role="group"
+            aria-label="Возрастной режим"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-gl-input border border-white/15 shrink-0"
+          >
+            <button
+              type="button"
+              data-testid="start-mode-kid"
+              data-selected={isKidMode}
+              onClick={() => onSwitchAgeMode('kid')}
+              className="gl-tab !min-h-[36px] !px-3 text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>7–12 лет</span>
+            </button>
+            <button
+              type="button"
+              data-testid="start-mode-adult"
+              data-selected={!isKidMode}
+              onClick={() => onSwitchAgeMode('adult')}
+              className="gl-tab !min-h-[36px] !px-3 text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>13+ лет</span>
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-7 sm:py-10 space-y-10">
-        {/* Clean Single-Flow Hero + Creator Card */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-start">
-          <div className="lg:col-span-5 space-y-4 lg:pt-2">
-            <p className="text-xs sm:text-sm font-semibold text-amber-200/90">
-              4 простых шага к 3D-подарку
-            </p>
-            <h1 className="gl-title-display font-display text-3xl sm:text-4xl lg:text-[2.5rem] font-extrabold leading-[1.15] tracking-[-0.025em] [text-wrap:balance] text-white">
-              Создай космическое созвездие с пожеланиями
-            </h1>
-            <p className="text-gl-text-secondary text-sm sm:text-base leading-relaxed">
-              Выбери повод и форму созвездия — внутри уже готовы идеи тёплых слов
-              для каждой звезды. Останется украсить открытку и скачать подарок.
-            </p>
-            <p className="text-xs text-gl-text-muted leading-relaxed pt-1">
-              Все проекты и загруженные картинки автоматически сохраняются в этом браузере.
-            </p>
-          </div>
-
-          {/* Single Unified Creator Card */}
-          <form
-            onSubmit={handleCreate}
-            className="lg:col-span-7 gl-card p-5 sm:p-6 space-y-5"
-          >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="gl-title-display font-display text-xl font-bold text-gl-text">
-                Новый подарок
-              </h2>
-              <span className="text-xs text-gl-text-muted">
-                Всё можно поменять в редакторе
-              </span>
+        {isKidMode ? (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
+            <div className="lg:col-span-5 space-y-4">
+              <p className="text-sm sm:text-base font-semibold text-amber-200/95">
+                Пошаговый мастер для 7–12 лет
+              </p>
+              <h1 className="gl-title-display font-display text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold leading-[1.15] tracking-[-0.025em] [text-wrap:balance] text-white">
+                Собери свою 3D-открытку шаг за шагом
+              </h1>
+              <p className="text-gl-text-secondary text-base sm:text-lg leading-relaxed">
+                Внутри ждут 5 понятных шагов: выберешь повод, форму из звёзд, придумаешь тёплые пожелания и украсишь конверт.
+              </p>
             </div>
 
-            {/* Occasion */}
-            <div className="space-y-2">
-              <span className="gl-label block">Повод</span>
-              <div className="flex flex-wrap gap-2">
-                {OCCASION_PRESETS.map((preset) => {
-                  const active = preset.id === selectedOccasion;
-                  const pal = COSMIC_PALETTES[preset.defaultPalette];
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      data-selected={active}
-                      onClick={() => handleSelectOccasion(preset.id)}
-                      className="gl-choice inline-flex items-center gap-2 px-3.5 py-2 !min-h-[40px] text-sm font-semibold"
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0 border border-white/30"
-                        style={{ background: pal.nebulaPrimary }}
-                      />
-                      <span>{preset.label}</span>
-                    </button>
-                  );
-                })}
+            <form
+              onSubmit={handleCreate}
+              className="lg:col-span-7 gl-card p-6 sm:p-8 space-y-6"
+            >
+              <div className="space-y-1">
+                <h2 className="gl-title-display font-display text-2xl font-bold text-white">
+                  Начать новый подарок
+                </h2>
+                <p className="text-base text-gl-text-secondary">
+                  Выбери повод и напиши, кому подаришь созвездие — всё остальное настроим дальше.
+                </p>
               </div>
-            </div>
 
-            {/* Single Recipient & Optional Title */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <label className="block space-y-1.5">
-                <span className="gl-label block">Для кого подарок</span>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={recipientInput}
-                  onChange={(e) => setRecipientInput(e.target.value)}
-                  placeholder={`Например: ${activePreset.defaultRecipient}`}
-                  className="gl-input"
-                />
-              </label>
-
-              <label className="block space-y-1.5">
-                <span className="gl-label block">Название подарка</span>
-                <input
-                  type="text"
-                  maxLength={50}
-                  value={titleInput}
-                  onChange={(e) => setTitleInput(e.target.value)}
-                  placeholder={activePreset.defaultTitle}
-                  className="gl-input"
-                />
-              </label>
-            </div>
-
-            {/* Constellation Shapes (5 distinct silhouettes, one festive tree) */}
-            <div className="space-y-2">
-              <span className="gl-label block">Форма созвездия</span>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {START_SHAPE_TEMPLATES.map((tpl, idx) => {
-                  const active = tpl.id === selectedShapeTemplateId;
-                  const pal = COSMIC_PALETTES[tpl.paletteId];
-                  const isLastMobileFull = idx === START_SHAPE_TEMPLATES.length - 1;
-                  return (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      data-testid={`start-shape-${tpl.id}`}
-                      data-selected={active}
-                      title={tpl.hint}
-                      onClick={() => {
-                        setSelectedShapeTemplateId(tpl.id);
-                        setShapeManuallyPicked(true);
-                      }}
-                      className={`gl-choice px-2 py-2.5 flex flex-col items-center justify-center gap-2 text-center ${
-                        isLastMobileFull ? 'col-span-2 sm:col-span-1' : ''
-                      }`}
-                    >
-                      <div
-                        className="w-12 h-9 rounded-lg border border-white/15 flex items-center justify-center shrink-0"
-                        style={{ background: pal.cssGradient }}
+              <div className="space-y-2.5">
+                <span className="text-base font-semibold text-gl-text block">
+                  1. Какой сегодня праздник?
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {OCCASION_PRESETS.map((preset) => {
+                    const active = preset.id === selectedOccasion;
+                    const pal = COSMIC_PALETTES[preset.defaultPalette];
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-selected={active}
+                        onClick={() => handleSelectOccasion(preset.id)}
+                        className="gl-choice flex items-center gap-3 px-4 py-3 min-h-[52px] text-base font-semibold text-left"
                       >
-                        <CompositionPresetPreview
-                          preset={tpl.composition}
-                          variant={tpl.holidayVariant}
-                          color={tpl.accentHex}
-                          className="w-9 h-7"
+                        <span
+                          className="w-4 h-4 rounded-full shrink-0 border border-white/35"
+                          style={{ background: pal.nebulaPrimary }}
                         />
-                      </div>
-                      <span className="text-xs font-semibold text-white leading-tight">
-                        {tpl.name}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span className="truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              <div className="space-y-2.5">
+                <label className="block space-y-2">
+                  <span className="text-base font-semibold text-gl-text block">
+                    2. Для кого открытка?
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={recipientInput}
+                    onChange={(e) => setRecipientInput(e.target.value)}
+                    placeholder={`Например: ${activePreset.defaultRecipient}`}
+                    className="gl-input !min-h-[52px] !text-base"
+                  />
+                </label>
+
+                <div className="flex flex-wrap gap-2">
+                  {KID_QUICK_RECIPIENTS.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      data-selected={recipientInput.trim().toLowerCase() === name}
+                      onClick={() => setRecipientInput(name)}
+                      className="gl-choice px-3.5 py-2 min-h-[42px] text-sm sm:text-base font-medium"
+                    >
+                      Для {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-1">
+                <button
+                  type="submit"
+                  data-testid="create-project-submit"
+                  className="gl-btn-primary w-full !min-h-[56px] text-base sm:text-lg"
+                >
+                  <span>Начать создавать открытку</span>
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : (
+          /* Adult Mode Clean Single-Flow Hero + Creator Card */
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-start">
+            <div className="lg:col-span-5 space-y-4 lg:pt-2">
+              <p className="text-xs sm:text-sm font-semibold text-amber-200/90">
+                Полная студия · 13+ лет
+              </p>
+              <h1 className="gl-title-display font-display text-3xl sm:text-4xl lg:text-[2.5rem] font-extrabold leading-[1.15] tracking-[-0.025em] [text-wrap:balance] text-white">
+                Создай космическое созвездие с пожеланиями
+              </h1>
+              <p className="text-gl-text-secondary text-sm sm:text-base leading-relaxed">
+                Выбери повод и форму созвездия — внутри уже готовы идеи тёплых слов
+                для каждой звезды. Останется украсить открытку и скачать подарок.
+              </p>
+              <p className="text-xs text-gl-text-muted leading-relaxed pt-1">
+                Все проекты и загруженные картинки автоматически сохраняются в этом браузере.
+              </p>
             </div>
 
-            <div className="flex items-center justify-end pt-1">
-              <button
-                type="submit"
-                data-testid="create-project-submit"
-                className="gl-btn-primary px-7"
-              >
-                <Plus className="w-4 h-4" />
-                Создать подарок
-              </button>
-            </div>
-          </form>
-        </section>
+            {/* Single Unified Creator Card */}
+            <form
+              onSubmit={handleCreate}
+              className="lg:col-span-7 gl-card p-5 sm:p-6 space-y-5"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="gl-title-display font-display text-xl font-bold text-gl-text">
+                  Новый подарок
+                </h2>
+                <span className="text-xs text-gl-text-muted">
+                  Всё можно поменять в редакторе
+                </span>
+              </div>
+
+              {/* Occasion */}
+              <div className="space-y-2">
+                <span className="gl-label block">Повод</span>
+                <div className="flex flex-wrap gap-2">
+                  {OCCASION_PRESETS.map((preset) => {
+                    const active = preset.id === selectedOccasion;
+                    const pal = COSMIC_PALETTES[preset.defaultPalette];
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-selected={active}
+                        onClick={() => handleSelectOccasion(preset.id)}
+                        className="gl-choice inline-flex items-center gap-2 px-3.5 py-2 !min-h-[40px] text-sm font-semibold"
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border border-white/30"
+                          style={{ background: pal.nebulaPrimary }}
+                        />
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Single Recipient & Optional Title */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1.5">
+                  <span className="gl-label block">Для кого подарок</span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={recipientInput}
+                    onChange={(e) => setRecipientInput(e.target.value)}
+                    placeholder={`Например: ${activePreset.defaultRecipient}`}
+                    className="gl-input"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="gl-label block">Название подарка</span>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder={activePreset.defaultTitle}
+                    className="gl-input"
+                  />
+                </label>
+              </div>
+
+              {/* Constellation Shapes */}
+              <div className="space-y-2">
+                <span className="gl-label block">Форма созвездия</span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {START_SHAPE_TEMPLATES.map((tpl, idx) => {
+                    const active = tpl.id === selectedShapeTemplateId;
+                    const pal = COSMIC_PALETTES[tpl.paletteId];
+                    const isLastMobileFull = idx === START_SHAPE_TEMPLATES.length - 1;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        data-testid={`start-shape-${tpl.id}`}
+                        data-selected={active}
+                        title={tpl.hint}
+                        onClick={() => {
+                          setSelectedShapeTemplateId(tpl.id);
+                          setShapeManuallyPicked(true);
+                        }}
+                        className={`gl-choice px-2 py-2.5 flex flex-col items-center justify-center gap-2 text-center ${
+                          isLastMobileFull ? 'col-span-2 sm:col-span-1' : ''
+                        }`}
+                      >
+                        <div
+                          className="w-12 h-9 rounded-lg border border-white/15 flex items-center justify-center shrink-0"
+                          style={{ background: pal.cssGradient }}
+                        >
+                          <CompositionPresetPreview
+                            preset={tpl.composition}
+                            variant={tpl.holidayVariant}
+                            color={tpl.accentHex}
+                            className="w-9 h-7"
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-white leading-tight">
+                          {tpl.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end pt-1">
+                <button
+                  type="submit"
+                  data-testid="create-project-submit"
+                  className="gl-btn-primary px-7"
+                >
+                  <Plus className="w-4 h-4" />
+                  Создать подарок
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
 
         {/* Saved Projects List */}
         <section className="space-y-4">

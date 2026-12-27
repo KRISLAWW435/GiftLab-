@@ -151,55 +151,252 @@ export class HolidayBackdrop {
   }
 
   private buildAuroraMode(): void {
-    const skyHolder = this.createSkyDome('#020714', '#061c2e', '#040a18', '#0d9488', 0.24) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
-    this.auroraSkyMat = skyHolder;
-    this.auroraGroup.add(skyHolder._mesh);
+    // Full-sky polar midnight dome with lush multi-ribbon aurora sweeping seamlessly across the whole sky
+    const skyGeo = new THREE.SphereGeometry(92, 48, 32);
+    this.geometries.push(skyGeo);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vDir;
 
-    // 3 curved, sweeping Northern Lights ribbon curtains behind the constellation
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm2(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise2(p);
+            p = p * 2.06 + vec2(1.7, 9.2);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        vec3 auroraCurtain(
+          vec2 azEl,
+          float yCenter,
+          float waveAmp,
+          float freq,
+          float speed,
+          float heightSpan,
+          float rayFreq,
+          float phase,
+          vec3 colLow,
+          vec3 colMid,
+          vec3 colHigh
+        ) {
+          float warp = (fbm2(vec2(azEl.x * freq * 0.48 + uTime * speed * 0.25 + phase, phase * 1.3)) - 0.5) * waveAmp;
+          float sway = sin(azEl.x * freq + uTime * speed + phase) * (waveAmp * 0.45);
+          float dist = azEl.y - (yCenter + warp + sway);
+          // Crisp bright lower edge that rises upward into tall soft luminous curtains
+          float lowerFade = smoothstep(-0.08, 0.055, dist);
+          float upperFade = exp(-max(0.0, dist) / heightSpan);
+          float curtain = lowerFade * upperFade * step(-0.1, dist);
+
+          // Vertical magnetic-field rays rippling along the curtain
+          float r1 = noise2(vec2(azEl.x * rayFreq + uTime * speed * 0.6 + phase, azEl.y * 1.1 - uTime * 0.06));
+          float r2 = noise2(vec2(azEl.x * rayFreq * 2.1 - uTime * speed * 0.9 + phase * 1.7, 1.4));
+          float rays = 0.48 + 0.52 * smoothstep(0.22, 0.85, r1 * 0.65 + r2 * 0.35);
+
+          float pulse = 0.82 + 0.18 * sin(azEl.x * 2.8 + uTime * 0.75 + phase);
+          float hGrad = clamp(dist / (heightSpan * 2.1), 0.0, 1.0);
+          vec3 col = mix(colLow, colMid, smoothstep(0.0, 0.42, hGrad));
+          col = mix(col, colHigh, smoothstep(0.38, 0.95, hGrad));
+
+          return col * curtain * rays * pulse;
+        }
+
+        void main() {
+          vec3 dir = normalize(vDir);
+          float az = atan(dir.x, -dir.z);
+          float el = dir.y;
+          vec2 azEl = vec2(az, el);
+
+          // Deep velvety polar night base so golden tree sparkles & icy snowflakes pop crisply
+          vec3 zenith = vec3(0.008, 0.016, 0.044);
+          vec3 midSky = vec3(0.010, 0.032, 0.062);
+          vec3 horizon = vec3(0.008, 0.022, 0.048);
+          float h = clamp(el * 0.5 + 0.5, 0.0, 1.0);
+          vec3 col = h < 0.5
+            ? mix(horizon, midSky, smoothstep(0.0, 0.5, h))
+            : mix(midSky, zenith, smoothstep(0.5, 1.0, h));
+
+          // Three sweeping overlapping aurora ribbons arching across the sky
+          vec3 a1 = auroraCurtain(
+            azEl,
+            -0.02,
+            0.22,
+            2.4,
+            0.24,
+            0.25,
+            11.0,
+            0.4,
+            vec3(0.05, 0.88, 0.56),
+            vec3(0.06, 0.72, 0.82),
+            vec3(0.42, 0.24, 0.88)
+          );
+          vec3 a2 = auroraCurtain(
+            azEl,
+            0.22,
+            0.24,
+            1.8,
+            -0.19,
+            0.28,
+            8.5,
+            2.6,
+            vec3(0.10, 0.82, 0.64),
+            vec3(0.14, 0.64, 0.90),
+            vec3(0.58, 0.28, 0.90)
+          );
+          vec3 a3 = auroraCurtain(
+            azEl,
+            -0.30,
+            0.16,
+            2.9,
+            0.15,
+            0.22,
+            13.5,
+            4.9,
+            vec3(0.06, 0.72, 0.58),
+            vec3(0.10, 0.54, 0.82),
+            vec3(0.36, 0.18, 0.78)
+          );
+
+          // Natural center breathing window so the constellation stays unmistakably clear in front of the aurora
+          float sideArc = smoothstep(0.06, 0.56, abs(az * 0.72));
+          float topArc = smoothstep(0.10, 0.44, el);
+          float frameMask = mix(0.34, 0.95, clamp(max(sideArc, topArc * 0.85), 0.0, 1.0));
+
+          vec3 auroraGlow = (a1 * 0.38 + a2 * 0.36 + a3 * 0.22) * frameMask;
+
+          // Subtle polar ambient tint (never washes out the tree center)
+          float wash = smoothstep(-0.65, 0.18, el) * (1.0 - smoothstep(0.58, 0.98, el));
+          col += vec3(0.010, 0.058, 0.072) * wash * frameMask * (0.45 + 0.55 * fbm2(vec2(az * 1.4 + uTime * 0.08, el * 2.0)));
+          col += auroraGlow;
+
+          // Crisp subtle distant pinpoint stars peeking through the aurora
+          vec2 starUv = vec2(az * 14.0, el * 22.0);
+          vec2 starCell = floor(starUv);
+          vec2 starLocal = fract(starUv) - 0.5;
+          float rnd = hash21(starCell);
+          if (rnd > 0.91) {
+            float d = length(starLocal);
+            float twinkle = 0.65 + 0.35 * sin(uTime * (2.0 + rnd * 4.0) + rnd * 40.0);
+            float star = smoothstep(0.14, 0.015, d) * twinkle;
+            col += mix(vec3(0.82, 0.94, 1.0), vec3(1.0, 0.96, 0.88), fract(rnd * 17.3)) * star * 0.58;
+          }
+
+          // Filmic compression keeping aurora colorful yet dark enough for bright foreground tree contrast
+          col = col / (vec3(1.0) + col * 0.95);
+          col = min(col, vec3(0.36));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.materials.push(skyMat);
+    this.auroraSkyMat = skyMat;
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.renderOrder = -10;
+    this.auroraGroup.add(skyMesh);
+
+    // 4 wide curved 3D ribbon arcs sweeping around the constellation for rich parallax depth
     const ribbonSpecs = [
       {
-        y: 2.2,
-        z: -24,
-        width: 48,
-        height: 15,
-        tiltZ: -0.09,
+        radius: 30,
+        height: 22,
+        y: 1.5,
+        thetaStart: Math.PI * 0.48,
+        thetaLength: Math.PI * 1.04,
+        tiltZ: -0.1,
         colorA: '#10b981',
         colorB: '#22d3ee',
-        colorC: '#8b5cf6',
-        speed: 0.26,
-        phase: 0.2,
-        opacity: 0.58,
+        colorC: '#a855f7',
+        speed: 0.28,
+        phase: 0.3,
+        opacity: 0.20,
       },
       {
-        y: 4.8,
-        z: -31,
-        width: 56,
-        height: 17,
+        radius: 38,
+        height: 26,
+        y: 6.2,
+        thetaStart: Math.PI * 0.4,
+        thetaLength: Math.PI * 1.2,
+        tiltZ: 0.08,
+        colorA: '#34d399',
+        colorB: '#38bdf8',
+        colorC: '#c084fc',
+        speed: 0.22,
+        phase: 2.3,
+        opacity: 0.17,
+      },
+      {
+        radius: 44,
+        height: 24,
+        y: -4.6,
+        thetaStart: Math.PI * 0.35,
+        thetaLength: Math.PI * 1.3,
+        tiltZ: -0.05,
+        colorA: '#2dd4bf',
+        colorB: '#06b6d4',
+        colorC: '#818cf8',
+        speed: 0.19,
+        phase: 4.2,
+        opacity: 0.14,
+      },
+      {
+        radius: 34,
+        height: 20,
+        y: 2.4,
+        thetaStart: Math.PI * 1.48,
+        thetaLength: Math.PI * 1.04,
         tiltZ: 0.06,
         colorA: '#2dd4bf',
         colorB: '#38bdf8',
-        colorC: '#c084fc',
-        speed: 0.21,
-        phase: 2.4,
-        opacity: 0.44,
-      },
-      {
-        y: -0.6,
-        z: -38,
-        width: 62,
-        height: 14,
-        tiltZ: -0.04,
-        colorA: '#34d399',
-        colorB: '#06b6d4',
-        colorC: '#6366f1',
-        speed: 0.17,
-        phase: 4.5,
-        opacity: 0.34,
+        colorC: '#a78bfa',
+        speed: 0.24,
+        phase: 1.6,
+        opacity: 0.15,
       },
     ];
 
     for (const spec of ribbonSpecs) {
-      const geo = new THREE.PlaneGeometry(spec.width, spec.height, 44, 10);
+      const geo = new THREE.CylinderGeometry(
+        spec.radius,
+        spec.radius,
+        spec.height,
+        64,
+        12,
+        true,
+        spec.thetaStart,
+        spec.thetaLength,
+      );
       this.geometries.push(geo);
 
       const mat = new THREE.ShaderMaterial({
@@ -224,10 +421,12 @@ export class HolidayBackdrop {
           void main() {
             vUv = uv;
             vec3 p = position;
-            float wave1 = sin(p.x * 0.11 + uTime * uSpeed + uPhase) * 2.4;
-            float wave2 = cos(p.x * 0.21 - uTime * uSpeed * 0.72 + uPhase * 1.4) * 1.1;
-            p.z += (wave1 + wave2) * (0.45 + vUv.y * 0.55);
-            p.y += sin(p.x * 0.08 + uTime * uSpeed * 0.55 + uPhase) * 1.35;
+            float radialWave =
+              sin(vUv.x * 11.0 + uTime * uSpeed + uPhase) * 2.6 +
+              cos(vUv.x * 21.0 - uTime * uSpeed * 0.72 + uPhase * 1.4) * 1.25;
+            vec2 radialDir = normalize(p.xz + vec2(0.0001));
+            p.xz += radialDir * radialWave * (0.4 + vUv.y * 0.6);
+            p.y += sin(vUv.x * 8.0 + uTime * uSpeed * 0.55 + uPhase) * 2.2;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           }
         `,
@@ -241,17 +440,17 @@ export class HolidayBackdrop {
           uniform vec3 uColorC;
           varying vec2 vUv;
           void main() {
-            float xEdge = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
-            float yBottom = smoothstep(0.04, 0.26, vUv.y);
-            float yTop = 1.0 - smoothstep(0.35, 1.0, vUv.y);
+            float xEdge = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+            float yBottom = smoothstep(0.04, 0.22, vUv.y);
+            float yTop = pow(1.0 - smoothstep(0.18, 1.0, vUv.y), 1.35);
             float rays =
-              0.52 +
-              0.30 * sin(vUv.x * 34.0 + uTime * uSpeed * 1.4 + uPhase * 2.0) +
-              0.18 * sin(vUv.x * 68.0 - uTime * uSpeed * 2.1 + uPhase);
-            float shimmer = 0.78 + 0.22 * sin(vUv.x * 11.0 + uTime * 0.8 + uPhase);
+              0.46 +
+              0.32 * sin(vUv.x * 46.0 + uTime * uSpeed * 1.6 + uPhase * 2.0) +
+              0.22 * sin(vUv.x * 92.0 - uTime * uSpeed * 2.2 + uPhase);
+            float shimmer = 0.76 + 0.24 * sin(vUv.x * 14.0 + uTime * 0.9 + uPhase);
             float alpha = xEdge * yBottom * yTop * rays * shimmer * uOpacity;
-            vec3 col = mix(uColorA, uColorB, smoothstep(0.15, 0.65, vUv.y));
-            col = mix(col, uColorC, smoothstep(0.55, 0.96, vUv.y));
+            vec3 col = mix(uColorA, uColorB, smoothstep(0.08, 0.52, vUv.y));
+            col = mix(col, uColorC, smoothstep(0.45, 0.95, vUv.y));
             gl_FragColor = vec4(col, alpha);
           }
         `,
@@ -260,7 +459,7 @@ export class HolidayBackdrop {
       this.auroraMaterials.push(mat);
 
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(0, spec.y, spec.z);
+      mesh.position.set(0, spec.y, 0);
       mesh.rotation.z = spec.tiltZ;
       mesh.renderOrder = -7;
       this.auroraGroup.add(mesh);
@@ -356,7 +555,7 @@ export class HolidayBackdrop {
   }
 
   private buildSnowfallMode(textures: HolidayBackdropTextures): void {
-    const sky = this.createSkyDome('#050c1d', '#0e2242', '#061022', '#7dd3fc', 0.16) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
+    const sky = this.createSkyDome('#040916', '#0a1830', '#040b18', '#7dd3fc', 0.10) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
     this.snowfallGroup.add(sky._mesh);
 
     const mul = this.lowPerformance ? 0.55 : 1;
@@ -366,7 +565,7 @@ export class HolidayBackdrop {
       count: Math.round(160 * mul),
       texture: textures.softFlake,
       size: 0.22,
-      opacity: 0.58,
+      opacity: 0.44,
       spreadX: 34,
       spreadY: 22,
       spreadZ: 12,
@@ -384,7 +583,7 @@ export class HolidayBackdrop {
       count: Math.round(92 * mul),
       texture: textures.snowflake,
       size: 0.52,
-      opacity: 0.78,
+      opacity: 0.58,
       spreadX: 28,
       spreadY: 20,
       spreadZ: 10,
@@ -402,7 +601,7 @@ export class HolidayBackdrop {
       count: Math.round(30 * mul),
       texture: textures.softFlake,
       size: 0.85,
-      opacity: 0.34,
+      opacity: 0.26,
       spreadX: 22,
       spreadY: 16,
       spreadZ: 6,
@@ -421,7 +620,7 @@ export class HolidayBackdrop {
   }
 
   private buildBlizzardMode(textures: HolidayBackdropTextures): void {
-    const sky = this.createSkyDome('#071326', '#153456', '#0a1d36', '#67e8f9', 0.24) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
+    const sky = this.createSkyDome('#040b18', '#0c2038', '#061122', '#67e8f9', 0.12) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
     this.blizzardGroup.add(sky._mesh);
 
     const mul = this.lowPerformance ? 0.55 : 1;
@@ -430,8 +629,8 @@ export class HolidayBackdrop {
       seed: 404,
       count: Math.round(210 * mul),
       texture: textures.softFlake,
-      size: 0.28,
-      opacity: 0.7,
+      size: 0.26,
+      opacity: 0.46,
       spreadX: 36,
       spreadY: 22,
       spreadZ: 14,
@@ -448,8 +647,8 @@ export class HolidayBackdrop {
       seed: 505,
       count: Math.round(85 * mul),
       texture: textures.snowflake,
-      size: 0.58,
-      opacity: 0.85,
+      size: 0.54,
+      opacity: 0.58,
       spreadX: 30,
       spreadY: 20,
       spreadZ: 10,
@@ -466,8 +665,8 @@ export class HolidayBackdrop {
       seed: 606,
       count: Math.round(64 * mul),
       texture: textures.diamond,
-      size: 0.42,
-      opacity: 0.72,
+      size: 0.4,
+      opacity: 0.5,
       spreadX: 26,
       spreadY: 18,
       spreadZ: 8,
@@ -485,10 +684,10 @@ export class HolidayBackdrop {
 
     // Subtle frosty mist framing the outer edges (keeps center crystal-clear!)
     const frostSpecs = [
-      { x: -13.5, y: 7.5, z: -15, scale: 20, color: '#bae6fd', opacity: 0.14 },
-      { x: 13.5, y: 6.5, z: -16, scale: 21, color: '#a5f3fc', opacity: 0.13 },
-      { x: -12.5, y: -7.5, z: -14, scale: 22, color: '#e0f2fe', opacity: 0.16 },
-      { x: 13.0, y: -7.0, z: -14, scale: 21, color: '#bae6fd', opacity: 0.15 },
+      { x: -13.5, y: 7.5, z: -15, scale: 20, color: '#bae6fd', opacity: 0.09 },
+      { x: 13.5, y: 6.5, z: -16, scale: 21, color: '#a5f3fc', opacity: 0.08 },
+      { x: -12.5, y: -7.5, z: -14, scale: 22, color: '#e0f2fe', opacity: 0.10 },
+      { x: 13.0, y: -7.0, z: -14, scale: 21, color: '#bae6fd', opacity: 0.09 },
     ];
     frostSpecs.forEach((fs, idx) => {
       const mat = new THREE.SpriteMaterial({
@@ -512,7 +711,7 @@ export class HolidayBackdrop {
   }
 
   private buildBokehMode(textures: HolidayBackdropTextures): void {
-    const sky = this.createSkyDome('#12060c', '#260e16', '#100807', '#d97706', 0.22) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
+    const sky = this.createSkyDome('#0d0409', '#1c0a12', '#0b0504', '#b45309', 0.14) as THREE.ShaderMaterial & { _mesh: THREE.Mesh };
     this.bokehGroup.add(sky._mesh);
 
     const rand = seeded(707);

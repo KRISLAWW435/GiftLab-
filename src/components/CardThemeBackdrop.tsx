@@ -474,6 +474,98 @@ export function CardThemeBackdrop({
     );
   }
 
+  if (pattern === 'ny_aurora') {
+    const gid = compact ? 'c' : 'f';
+    return (
+      <>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              'radial-gradient(ellipse 96% 52% at 16% 18%, rgba(16,185,129,0.44) 0%, transparent 62%)',
+              'radial-gradient(ellipse 88% 48% at 86% 32%, rgba(34,211,238,0.38) 0%, transparent 60%)',
+              'radial-gradient(ellipse 82% 52% at 52% 62%, rgba(139,92,246,0.34) 0%, transparent 64%)',
+              'radial-gradient(ellipse 90% 42% at 24% 88%, rgba(45,212,191,0.28) 0%, transparent 62%)',
+            ].join(', '),
+          }}
+          aria-hidden="true"
+        />
+        <svg
+          viewBox="0 0 360 220"
+          preserveAspectRatio="none"
+          className={`pointer-events-none absolute inset-0 w-full h-full ${
+            compact ? 'opacity-85' : 'opacity-78'
+          }`}
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={`gl-ny-aurora-band-a-${gid}`} x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#10B981" stopOpacity="0.62" />
+              <stop offset="45%" stopColor="#22D3EE" stopOpacity="0.46" />
+              <stop offset="100%" stopColor="#A855F7" stopOpacity="0.56" />
+            </linearGradient>
+            <linearGradient id={`gl-ny-aurora-band-b-${gid}`} x1="100%" y1="100%" x2="0%" y2="0%">
+              <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.48" />
+              <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#C084FC" stopOpacity="0.48" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M-20 44 C55 4, 130 84, 220 34 C290 -4, 332 52, 380 20 L380 96 C318 122, 258 64, 188 106 C108 148, 48 80, -20 116 Z"
+            fill={`url(#gl-ny-aurora-band-a-${gid})`}
+          />
+          <path
+            d="M-20 128 C68 88, 152 154, 244 102 C302 70, 342 122, 380 94 L380 166 C316 190, 246 138, 172 178 C96 218, 42 162, -20 192 Z"
+            fill={`url(#gl-ny-aurora-band-b-${gid})`}
+          />
+          <path
+            d="M-20 96 C70 58, 150 118, 240 72 C300 42, 340 86, 380 62"
+            stroke="#5EEAD4"
+            strokeOpacity="0.45"
+            strokeWidth={compact ? 1.8 : 2.2}
+          />
+        </svg>
+        <div
+          className="pointer-events-none absolute inset-x-4 top-0 h-px opacity-90"
+          style={{
+            background: `linear-gradient(90deg, transparent, ${accentColor} 32%, ${borderColor} 58%, ${badgeColor} 82%, transparent)`,
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-1.5 rounded-lg' : 'inset-2.5 sm:inset-3 rounded-[18px]'
+          } border`}
+          style={{ borderColor: `${borderColor}66`, boxShadow: 'inset 0 1px 0 rgba(207,250,254,0.28)' }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-80"
+          style={{
+            backgroundImage: compact
+              ? 'radial-gradient(circle at 18% 28%, rgba(240,253,250,0.9) 1.2px, transparent 3px), radial-gradient(circle at 76% 74%, rgba(196,181,253,0.8) 1.4px, transparent 3.5px)'
+              : 'radial-gradient(circle at 14% 22%, rgba(240,253,250,0.9) 1.5px, transparent 4px), radial-gradient(circle at 38% 14%, rgba(103,232,249,0.78) 1.2px, transparent 3.5px), radial-gradient(circle at 82% 76%, rgba(196,181,253,0.82) 1.6px, transparent 4.5px), radial-gradient(circle at 22% 84%, rgba(45,212,191,0.75) 1.3px, transparent 3.5px), radial-gradient(circle at 68% 38%, rgba(240,253,250,0.72) 1.1px, transparent 3px)',
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? '-right-2.5 -top-2.5 opacity-80' : 'right-3 sm:right-5 top-3 sm:top-4 opacity-85'
+          }`}
+          aria-hidden="true"
+        >
+          <StarburstFlare
+            coreColor="#F0FDFA"
+            rayColor={accentColor}
+            reducedMotion={reducedMotion}
+            className={compact ? 'w-11 h-11' : 'w-20 h-20 sm:w-24 sm:h-24'}
+          />
+        </div>
+      </>
+    );
+  }
+
   // 'minimal' — Editorial architectural stationery composition
   const inkLine = isLightPaper ? borderColor : accentColor;
   return (

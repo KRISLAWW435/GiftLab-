@@ -9,11 +9,14 @@ import {
   resolveConstellationAnimation,
   resolveContrastSafeCardTextColor,
   resolveEffectiveConstellationLayout,
+  resolveEffectiveFinalDecor,
   resolveEffectiveFinalTextStyle,
+  resolveEffectiveStarDecor,
   resolveEffectiveStarTextStyle,
   resolveEnvelopeSettings,
   resolveHolidayBackdrop,
   resolveMessageFont,
+  resolveSafeCardDecorPresentation,
   resolveStarGlowHex,
 } from '../scene/paletteConfig';
 import type {
@@ -21,6 +24,11 @@ import type {
   ConstellationProject,
   ConstellationStar,
 } from '../types/project';
+import {
+  drawCardDecorCanvas,
+  drawCardThemeBackdropCanvas,
+  drawRoundedRectPath,
+} from './cardCanvasRenderer';
 import { getImageBlob } from './database';
 import { resolveProjectMusicForExport } from './musicEngine';
 
@@ -57,28 +65,6 @@ function sanitizeFileSlug(raw: string): string {
 function easeOutCubic(t: number): number {
   const x = Math.max(0, Math.min(1, t));
   return 1 - Math.pow(1 - x, 3);
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -191,6 +177,108 @@ async function preloadStarBitmaps(
   return map;
 }
 
+function drawOpeningIntroOverlay(
+  ctx: CanvasRenderingContext2D,
+  project: ConstellationProject,
+  phaseElapsed: number,
+  phaseDuration: number,
+): void {
+  const fadeIn = easeOutCubic(Math.min(1, phaseElapsed / 0.85));
+  const fadeOut =
+    phaseElapsed > phaseDuration - 0.65
+      ? Math.max(0, (phaseDuration - phaseElapsed) / 0.65)
+      : 1;
+  const alpha = fadeIn * fadeOut;
+  if (alpha <= 0.01) return;
+
+  const glow = GLOW_COLORS[project.globalGlowColor];
+  const recipientPhrase = formatRecipientPhrase(project.recipientName);
+  const titleText = project.title.trim();
+
+  const eyebrow =
+    project.occasion === 'new_year'
+      ? '✦  НОВОГОДНИЙ ПОДАРОК  ✦'
+      : project.occasion === 'birthday'
+        ? '✦  С  ДНЁМ  РОЖДЕНИЯ  ✦'
+        : project.occasion === 'mothers_day'
+          ? '✦  С  ЛЮБОВЬЮ  И  ТЕПЛОМ  ✦'
+          : '✦  ОСОБЫЙ  ПОДАРОК  ✦';
+
+  const driftY = (1 - fadeIn) * 20;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Soft radiant ambient bloom behind opening title
+  const halo = ctx.createRadialGradient(
+    VIDEO_WIDTH / 2,
+    VIDEO_HEIGHT * 0.48,
+    20,
+    VIDEO_WIDTH / 2,
+    VIDEO_HEIGHT * 0.48,
+    360,
+  );
+  halo.addColorStop(0, hexToRgba(glow.hex, 0.24));
+  halo.addColorStop(0.55, hexToRgba(glow.hex, 0.08));
+  halo.addColorStop(1, hexToRgba(glow.hex, 0));
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+
+  const centerY = VIDEO_HEIGHT * 0.47 + driftY;
+
+  ctx.shadowColor = 'rgba(4, 6, 18, 0.92)';
+  ctx.shadowBlur = 18;
+
+  // Eyebrow
+  ctx.font = '600 18px "Manrope", system-ui, sans-serif';
+  ctx.fillStyle = hexToRgba(glow.coreHex, 0.92);
+  ctx.fillText(eyebrow, VIDEO_WIDTH / 2, centerY - 122);
+
+  // Main poetic greeting
+  ctx.font = '700 58px "Cormorant Garamond", "Manrope", Georgia, serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('Моё поздравление', VIDEO_WIDTH / 2, centerY - 38);
+  ctx.fillText('для тебя', VIDEO_WIDTH / 2, centerY + 30);
+
+  // Animated expanding golden/starlight divider
+  const lineW = 190 * easeOutCubic(Math.min(1, Math.max(0, (phaseElapsed - 0.3) / 0.8)));
+  if (lineW > 2) {
+    ctx.shadowBlur = 0;
+    const g = ctx.createLinearGradient(
+      VIDEO_WIDTH / 2 - lineW / 2,
+      centerY + 86,
+      VIDEO_WIDTH / 2 + lineW / 2,
+      centerY + 86,
+    );
+    g.addColorStop(0, hexToRgba(glow.hex, 0));
+    g.addColorStop(0.5, glow.coreHex);
+    g.addColorStop(1, hexToRgba(glow.hex, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(VIDEO_WIDTH / 2 - lineW / 2, centerY + 86, lineW, 2);
+  }
+
+  // Recipient / project subtitle
+  const subFade = easeOutCubic(Math.min(1, Math.max(0, (phaseElapsed - 0.45) / 0.7)));
+  ctx.globalAlpha = alpha * subFade;
+  ctx.shadowColor = 'rgba(4, 6, 18, 0.9)';
+  ctx.shadowBlur = 14;
+  const subText = recipientPhrase || titleText;
+  if (subText) {
+    ctx.font = '500 24px "Manrope", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+    ctx.fillText(subText, VIDEO_WIDTH / 2, centerY + 132);
+  }
+  if (recipientPhrase && titleText && titleText.toLowerCase() !== recipientPhrase.toLowerCase()) {
+    ctx.font = 'italic 20px "Cormorant Garamond", "Manrope", Georgia, serif';
+    ctx.fillStyle = hexToRgba(glow.coreHex, 0.82);
+    ctx.fillText(titleText, VIDEO_WIDTH / 2, centerY + 168);
+  }
+
+  ctx.restore();
+}
+
 function drawEnvelopeOverlay(
   ctx: CanvasRenderingContext2D,
   project: ConstellationProject,
@@ -206,31 +294,61 @@ function drawEnvelopeOverlay(
   if (alpha <= 0.01) return;
 
   const env = resolveEnvelopeSettings(project);
-  const headline = env.headlineText || env.kickerText || 'Тебе подарок';
+  const kicker = (env.kickerText ?? '').trim();
+  const headline = (env.headlineText ?? '').trim() || project.title.trim() || 'Тебе подарок';
+  const bottomHint =
+    (project.title.trim() && project.title.trim().toLowerCase() !== headline.toLowerCase()
+      ? project.title.trim()
+      : '') || '';
 
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Recipient headline above envelope
+  // Subtle ambient indigo luminescence behind envelope (matches RecipientView)
+  ctx.save();
+  const envColor = env.envelopeColor ?? '#8B5CF6';
+  const glowGrad = ctx.createRadialGradient(
+    VIDEO_WIDTH / 2,
+    VIDEO_HEIGHT * 0.54,
+    20,
+    VIDEO_WIDTH / 2,
+    VIDEO_HEIGHT * 0.54,
+    360,
+  );
+  glowGrad.addColorStop(0, hexToRgba(envColor, 0.28));
+  glowGrad.addColorStop(1, hexToRgba(envColor, 0));
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  ctx.restore();
+
   ctx.shadowColor = 'rgba(4, 6, 18, 0.9)';
-  ctx.shadowBlur = 18;
-  ctx.font = '700 38px "Cormorant Garamond", "Manrope", Georgia, serif';
+  ctx.shadowBlur = 16;
+
+  let headY = 176;
+  if (kicker && kicker.toLowerCase() !== headline.toLowerCase()) {
+    ctx.font = '600 20px "Manrope", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+    ctx.fillText(kicker, VIDEO_WIDTH / 2, 134);
+    headY = 186;
+  }
+
+  // Recipient headline above envelope
+  ctx.font = '700 40px "Cormorant Garamond", "Manrope", Georgia, serif';
   ctx.fillStyle = '#FFFFFF';
   const headLines = wrapTextLines(ctx, headline, VIDEO_WIDTH - 96, 2);
   headLines.forEach((line, i) => {
-    ctx.fillText(line, VIDEO_WIDTH / 2, 185 + i * 44);
+    ctx.fillText(line, VIDEO_WIDTH / 2, headY + i * 46);
   });
 
-  // Project title gently below envelope
-  const titleText = project.title.trim();
-  if (titleText) {
-    ctx.font = '600 22px "Manrope", system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.88)';
-    const titleLines = wrapTextLines(ctx, titleText, VIDEO_WIDTH - 120, 2);
+  // Project caption below envelope only if distinct from headline (never duplicate)
+  if (bottomHint) {
+    ctx.font = '500 21px "Manrope", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.82)';
+    const titleLines = wrapTextLines(ctx, bottomHint, VIDEO_WIDTH - 120, 2);
     titleLines.forEach((line, i) => {
-      ctx.fillText(line, VIDEO_WIDTH / 2, 1080 + i * 30);
+      ctx.fillText(line, VIDEO_WIDTH / 2, 1086 + i * 28);
     });
   }
 
@@ -310,48 +428,137 @@ function drawStarStoryCardOverlay(
   const starTextStyle = resolveEffectiveStarTextStyle(star, 'phone');
   const fontMeta = resolveMessageFont(starTextStyle.fontId);
   const isLight = cardColors.isLightPaper;
+  const isMinimalist = cardTheme.id === 'minimalist';
   const rawTextColor =
     project.cardColors?.textColor ??
     (project.cardTheme || project.occasion === 'new_year'
       ? cardColors.textColor
       : starTextStyle.color);
   const textColor = resolveContrastSafeCardTextColor(rawTextColor, project, cardColors);
+  const effectiveAlign =
+    starTextStyle.textAlign !== 'auto'
+      ? starTextStyle.textAlign
+      : isMinimalist
+        ? 'left'
+        : 'center';
 
-  const slideY = (1 - enterT) * 26;
   const cardX = 48;
   const cardW = VIDEO_WIDTH - cardX * 2; // 624px
-  const cardY = 474 + slideY;
-  const cardH = 744;
+  const contentMaxW = cardW - 88;
+  const textX =
+    effectiveAlign === 'left'
+      ? cardX + 44
+      : effectiveAlign === 'right'
+        ? cardX + cardW - 44
+        : VIDEO_WIDTH / 2;
+
+  // Pre-measure content so the card height fits snugly without awkward blank space
+  const imgSize = bitmap ? 236 : 0;
+  const titleFontSize = Math.min(38, Math.max(28, 34 + fontMeta.opticalSizeBoost));
+  const titleLineH = Math.round(titleFontSize * 1.18);
+  ctx.font = `700 ${titleFontSize}px ${fontMeta.cssFamily}`;
+  const titleLines = wrapTextLines(
+    ctx,
+    star.title.trim() || `Звезда ${starIndex + 1}`,
+    contentMaxW,
+    2,
+  );
+
+  const maxMsgAvailH = 210;
+  let msgFontSize = Math.min(
+    28,
+    Math.max(21, Math.round((starTextStyle.fontSize + fontMeta.opticalSizeBoost) * 1.32)),
+  );
+  let msgLines: string[] = [];
+  let msgLineH = Math.round(msgFontSize * 1.4);
+  while (msgFontSize >= 17) {
+    ctx.font = `${starTextStyle.fontWeight === 'semibold' ? '600' : '500'} ${msgFontSize}px ${fontMeta.cssFamily}`;
+    msgLineH = Math.round(msgFontSize * 1.4);
+    const maxLinesFit = Math.max(2, Math.floor(maxMsgAvailH / msgLineH));
+    msgLines = wrapTextLines(ctx, star.message.trim(), contentMaxW, maxLinesFit);
+    if (msgLines.length * msgLineH <= maxMsgAvailH) break;
+    msgFontSize -= 2;
+  }
+
+  const recipientPhrase = formatRecipientPhrase(project.recipientName);
+  const topPad = 42;
+  const imgBlockH = bitmap ? imgSize + 28 : 14;
+  const badgeH = 34;
+  const titleBlockH = titleLines.length * titleLineH + 18;
+  const dividerH = 24;
+  const msgBlockH = msgLines.length * msgLineH;
+  const footerH = recipientPhrase ? 54 : 34;
+  const desiredH = Math.min(
+    720,
+    Math.max(540, topPad + imgBlockH + badgeH + titleBlockH + dividerH + msgBlockH + footerH + 22),
+  );
+
+  const slideY = (1 - enterT) * 26;
+  // Leave generous upper stage (~492px+) so the enlarged 3D hero star dominates cleanly
+  const cardBottomAnchor = 1218;
+  const cardY = Math.max(502, cardBottomAnchor - desiredH) + slideY;
+  const cardH = desiredH;
+  const cardRadius = 40;
 
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  // Card drop shadow + surface gradient
+  // Card drop shadow + themed surface gradient
   ctx.save();
-  ctx.shadowColor = isLight ? 'rgba(4, 7, 20, 0.45)' : 'rgba(3, 2, 14, 0.7)';
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 16;
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 38);
+  ctx.shadowColor = isLight ? 'rgba(4, 7, 20, 0.48)' : 'rgba(3, 2, 14, 0.72)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 18;
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
   const bgGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-  bgGrad.addColorStop(0, hexToRgba(cardColors.surfaceBg, isLight ? 0.96 : 0.85));
-  bgGrad.addColorStop(1, hexToRgba(cardColors.surfaceBgAlt, isLight ? 0.94 : 0.9));
+  bgGrad.addColorStop(0, hexToRgba(cardColors.surfaceBg, isLight ? 0.96 : 0.88));
+  bgGrad.addColorStop(1, hexToRgba(cardColors.surfaceBgAlt, isLight ? 0.94 : 0.92));
   ctx.fillStyle = bgGrad;
   ctx.fill();
   ctx.restore();
 
-  // Crisp inner border
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 38);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = hexToRgba(cardColors.borderColor, isLight ? 0.55 : 0.48);
-  ctx.stroke();
-
-  // Clip interior
+  // Clip interior and render FULL theme pattern + user decorative motif (matches live preview!)
   ctx.save();
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 38);
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.clip();
 
+  drawCardThemeBackdropCanvas(ctx, {
+    pattern: cardTheme.paperPattern,
+    x: cardX,
+    y: cardY,
+    w: cardW,
+    h: cardH,
+    radius: cardRadius,
+    accentColor: cardColors.accentColor,
+    badgeColor: cardColors.badgeColor,
+    borderColor: cardColors.borderColor,
+    glowHex: starGlow.hex,
+    isLightPaper: isLight,
+  });
+
+  const starDecor = resolveEffectiveStarDecor(star, 'phone');
+  if (starDecor.motif !== 'none') {
+    const safeDecor = resolveSafeCardDecorPresentation(starDecor, {
+      editMode: false,
+      textLength: (star.message || '').length,
+      compactViewport: true,
+    });
+    drawCardDecorCanvas(ctx, {
+      motif: starDecor.motif,
+      cardX,
+      cardY,
+      cardW,
+      cardH,
+      xPct: safeDecor.xPct,
+      yPct: safeDecor.yPct,
+      scale: safeDecor.scale,
+      opacity: safeDecor.opacity,
+      glowHex: isLight ? cardColors.accentColor : starGlow.hex,
+      coreHex: isLight ? cardColors.badgeColor : starGlow.coreHex,
+    });
+  }
+
   // Top subtle accent bar if minimalist
-  if (cardTheme.id === 'minimalist') {
+  if (isMinimalist) {
     const barGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
     barGrad.addColorStop(0, cardColors.accentColor);
     barGrad.addColorStop(1, cardColors.badgeColor);
@@ -359,122 +566,131 @@ function drawStarStoryCardOverlay(
     ctx.fillRect(cardX, cardY, cardW, 6);
   }
 
-  let cursorY = cardY + 42;
+  // Vertically balance interior content smoothly
+  const actualContentH = imgBlockH + badgeH + titleBlockH + dividerH + msgBlockH;
+  const freeSpace = Math.max(0, cardH - topPad - footerH - actualContentH);
+  let cursorY = cardY + topPad + freeSpace * 0.35;
 
-  // Star illustration with soft halo
+  // Star illustration with soft halo & respected fit mode
   if (bitmap) {
-    const imgSize = 248;
     const imgY = cursorY;
 
     const haloGrad = ctx.createRadialGradient(
       VIDEO_WIDTH / 2,
       imgY + imgSize / 2,
-      12,
+      14,
       VIDEO_WIDTH / 2,
       imgY + imgSize / 2,
       imgSize * 0.72,
     );
-    haloGrad.addColorStop(0, hexToRgba(starGlow.hex, 0.28));
+    haloGrad.addColorStop(0, hexToRgba(starGlow.hex, 0.32));
     haloGrad.addColorStop(1, hexToRgba(starGlow.hex, 0));
     ctx.fillStyle = haloGrad;
     ctx.beginPath();
     ctx.arc(VIDEO_WIDTH / 2, imgY + imgSize / 2, imgSize * 0.72, 0, Math.PI * 2);
     ctx.fill();
 
-    // Aspect-preserving rounded frame
-    const scale = Math.min(imgSize / bitmap.width, imgSize / bitmap.height);
-    const dw = bitmap.width * scale;
-    const dh = bitmap.height * scale;
-    const dx = VIDEO_WIDTH / 2 - dw / 2;
-    const dy = imgY + (imgSize - dh) / 2;
-
+    const isCover = star.imageSettings?.fit === 'cover';
+    const boxX = VIDEO_WIDTH / 2 - imgSize / 2;
     ctx.save();
-    drawRoundedRectPath(ctx, dx, dy, dw, dh, 26);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+    drawRoundedRectPath(ctx, boxX, imgY, imgSize, imgSize, 28);
     ctx.clip();
-    ctx.drawImage(bitmap, dx, dy, dw, dh);
+
+    if (isCover) {
+      const coverScale = Math.max(imgSize / bitmap.width, imgSize / bitmap.height);
+      const dw = bitmap.width * coverScale;
+      const dh = bitmap.height * coverScale;
+      const dx = VIDEO_WIDTH / 2 - dw / 2;
+      const dy = imgY + (imgSize - dh) / 2;
+      ctx.drawImage(bitmap, dx, dy, dw, dh);
+    } else {
+      const fitScale = Math.min(imgSize / bitmap.width, imgSize / bitmap.height);
+      const dw = bitmap.width * fitScale;
+      const dh = bitmap.height * fitScale;
+      const dx = VIDEO_WIDTH / 2 - dw / 2;
+      const dy = imgY + (imgSize - dh) / 2;
+      ctx.drawImage(bitmap, dx, dy, dw, dh);
+    }
     ctx.restore();
 
     cursorY = imgY + imgSize + 28;
   } else {
-    cursorY += 32;
+    cursorY += 14;
   }
 
   // Ordinal badge
-  ctx.textAlign = 'center';
+  ctx.textAlign = effectiveAlign;
   ctx.textBaseline = 'top';
   ctx.font = '700 18px "Manrope", system-ui, sans-serif';
   ctx.fillStyle = isLight ? cardColors.badgeColor : starGlow.coreHex;
   ctx.fillText(
-    `ЗВЕЗДА ${starIndex + 1} ИЗ ${project.stars.length}`,
-    VIDEO_WIDTH / 2,
+    isMinimalist
+      ? `ЗВЕЗДА ${String(starIndex + 1).padStart(2, '0')} / ${String(project.stars.length).padStart(2, '0')}`
+      : `ЗВЕЗДА ${starIndex + 1} ИЗ ${project.stars.length}`,
+    textX,
     cursorY,
   );
-  cursorY += 34;
-
-  const contentMaxW = cardW - 76;
+  cursorY += badgeH;
 
   // Star title
-  const titleFontSize = Math.min(38, Math.max(28, 34 + fontMeta.opticalSizeBoost));
   ctx.font = `700 ${titleFontSize}px ${fontMeta.cssFamily}`;
   ctx.fillStyle = textColor;
-  const titleLines = wrapTextLines(
-    ctx,
-    star.title.trim() || `Звезда ${starIndex + 1}`,
-    contentMaxW,
-    2,
-  );
-  const titleLineH = Math.round(titleFontSize * 1.2);
   for (const line of titleLines) {
-    ctx.fillText(line, VIDEO_WIDTH / 2, cursorY);
+    ctx.fillText(line, textX, cursorY);
     cursorY += titleLineH;
   }
   cursorY += 18;
 
-  // Decorative divider
-  const lineGrad = ctx.createLinearGradient(
-    VIDEO_WIDTH / 2 - 44,
-    cursorY,
-    VIDEO_WIDTH / 2 + 44,
-    cursorY,
-  );
+  // Decorative divider matching alignment
+  const divW = 92;
+  const divX =
+    effectiveAlign === 'left'
+      ? cardX + 44
+      : effectiveAlign === 'right'
+        ? cardX + cardW - 44 - divW
+        : VIDEO_WIDTH / 2 - divW / 2;
+  const lineGrad = ctx.createLinearGradient(divX, cursorY, divX + divW, cursorY);
   lineGrad.addColorStop(0, hexToRgba(cardColors.accentColor, 0.15));
   lineGrad.addColorStop(0.5, cardColors.accentColor);
   lineGrad.addColorStop(1, hexToRgba(cardColors.accentColor, 0.15));
   ctx.fillStyle = lineGrad;
-  ctx.fillRect(VIDEO_WIDTH / 2 - 44, cursorY, 88, 2.5);
-  cursorY += 22;
+  ctx.fillRect(divX, cursorY, divW, 2.5);
+  cursorY += dividerH;
 
-  // Wish message (fit cleanly inside remaining card height)
-  const bottomMargin = 62;
-  const availH = Math.max(90, cardY + cardH - bottomMargin - cursorY);
-  let msgFontSize = Math.min(28, Math.max(21, Math.round((starTextStyle.fontSize + fontMeta.opticalSizeBoost) * 1.38)));
-  let msgLines: string[] = [];
-  let msgLineH = Math.round(msgFontSize * 1.42);
-
-  while (msgFontSize >= 17) {
-    ctx.font = `500 ${msgFontSize}px ${fontMeta.cssFamily}`;
-    msgLineH = Math.round(msgFontSize * 1.42);
-    const maxLinesFit = Math.max(2, Math.floor(availH / msgLineH));
-    msgLines = wrapTextLines(ctx, star.message.trim(), contentMaxW, maxLinesFit);
-    if (msgLines.length * msgLineH <= availH) break;
-    msgFontSize -= 2;
+  // Optional quote bar accent
+  if (starTextStyle.accent === 'quote') {
+    const qX = effectiveAlign === 'right' ? cardX + cardW - 36 : cardX + 34;
+    ctx.fillStyle = isLight ? cardColors.accentColor : starGlow.hex;
+    ctx.fillRect(qX, cursorY + 2, 3, Math.max(24, msgLines.length * msgLineH - 6));
   }
 
+  // Wish message
+  ctx.font = `${starTextStyle.fontWeight === 'semibold' ? '600' : '500'} ${msgFontSize}px ${fontMeta.cssFamily}`;
   ctx.fillStyle = textColor;
   for (const line of msgLines) {
-    ctx.fillText(line, VIDEO_WIDTH / 2, cursorY);
+    ctx.fillText(line, textX, cursorY);
     cursorY += msgLineH;
   }
 
   // Recipient signature footer
-  const recipientPhrase = formatRecipientPhrase(project.recipientName);
   if (recipientPhrase) {
+    ctx.textAlign = 'center';
     ctx.font = 'italic 19px "Manrope", system-ui, sans-serif';
-    ctx.fillStyle = hexToRgba(isLight ? cardColors.badgeColor : '#E2E8F0', 0.8);
-    ctx.fillText(recipientPhrase, VIDEO_WIDTH / 2, cardY + cardH - 42);
+    ctx.fillStyle = hexToRgba(isLight ? cardColors.badgeColor : '#E2E8F0', 0.85);
+    ctx.fillText(recipientPhrase, VIDEO_WIDTH / 2, cardY + cardH - 40);
   }
 
   ctx.restore();
+
+  // Outer crisp themed border
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = hexToRgba(cardColors.borderColor, isLight ? 0.6 : 0.52);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -486,6 +702,7 @@ function drawFinaleHeader(
   if (alpha <= 0.01) return;
   const title = project.title.trim();
   if (!title) return;
+  const glow = GLOW_COLORS[project.globalGlowColor];
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -493,12 +710,29 @@ function drawFinaleHeader(
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(4, 6, 18, 0.92)';
   ctx.shadowBlur = 16;
-  ctx.font = '700 28px "Cormorant Garamond", "Manrope", Georgia, serif';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+
+  // Matches RecipientView constellation-finale-title
+  ctx.font = '600 15px "Manrope", system-ui, sans-serif';
+  ctx.fillStyle = hexToRgba(glow.coreHex, 0.86);
+  ctx.fillText('✦  СОЗВЕЗДИЕ  ✦', VIDEO_WIDTH / 2, 46);
+
+  ctx.font = '700 32px "Cormorant Garamond", "Manrope", Georgia, serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
   const lines = wrapTextLines(ctx, title, VIDEO_WIDTH - 90, 2);
   lines.forEach((line, i) => {
-    ctx.fillText(line, VIDEO_WIDTH / 2, 64 + i * 34);
+    ctx.fillText(line, VIDEO_WIDTH / 2, 82 + i * 36);
   });
+
+  // Glowing hairline divider below header
+  const divY = 82 + (lines.length - 1) * 36 + 26;
+  ctx.shadowBlur = 0;
+  const g = ctx.createLinearGradient(VIDEO_WIDTH / 2 - 90, divY, VIDEO_WIDTH / 2 + 90, divY);
+  g.addColorStop(0, hexToRgba(glow.hex, 0));
+  g.addColorStop(0.5, glow.hex);
+  g.addColorStop(1, hexToRgba(glow.hex, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(VIDEO_WIDTH / 2 - 90, divY, 180, 1.8);
+
   ctx.restore();
 }
 
@@ -507,89 +741,318 @@ function drawFinalLetterOverlay(
   project: ConstellationProject,
   phaseElapsed: number,
 ): void {
-  const enterT = easeOutCubic(Math.min(1, phaseElapsed / 0.55));
+  const enterT = easeOutCubic(Math.min(1, phaseElapsed / 0.65));
   if (enterT <= 0.01) return;
 
+  const cardTheme = resolveCardTheme(project);
   const cardColors = resolveCardColors(project);
+  const globalGlow = GLOW_COLORS[project.globalGlowColor];
   const finalStyle = resolveEffectiveFinalTextStyle(project, 'phone');
   const fontMeta = resolveMessageFont(finalStyle.fontId);
   const isLight = cardColors.isLightPaper;
+  const isMinimalist = cardTheme.id === 'minimalist';
   const rawColor =
     project.cardColors?.textColor ??
     (project.cardTheme || project.occasion === 'new_year'
       ? cardColors.textColor
       : finalStyle.color);
   const textColor = resolveContrastSafeCardTextColor(rawColor, project, cardColors);
+  const effectiveAlign =
+    finalStyle.textAlign !== 'auto'
+      ? finalStyle.textAlign
+      : isMinimalist
+        ? 'left'
+        : 'center';
 
-  const slideY = (1 - enterT) * 32;
-  const cardX = 48;
-  const cardW = VIDEO_WIDTH - cardX * 2;
-  const cardY = 740 + slideY;
-  const cardH = 472;
+  const cardX = 52;
+  const cardW = VIDEO_WIDTH - cardX * 2; // 616px
+  const contentMaxW = cardW - 92;
+  const textX =
+    effectiveAlign === 'left'
+      ? cardX + 46
+      : effectiveAlign === 'right'
+        ? cardX + cardW - 46
+        : VIDEO_WIDTH / 2;
+
+  const recipientPhrase = formatRecipientPhrase(project.recipientName);
+  const titlePhrase = project.title.trim();
+  const headerLine = [recipientPhrase, titlePhrase].filter(Boolean).join(' · ') || 'С тёплыми пожеланиями';
+  const sender = project.senderName?.trim() || '';
+
+  // Measure wish text generously to match the live preview card proportions
+  const maxAvailH = 340;
+  let msgFontSize = Math.min(
+    36,
+    Math.max(25, Math.round((finalStyle.fontSize + fontMeta.opticalSizeBoost) * 1.48)),
+  );
+  let msgLines: string[] = [];
+  let lineH = Math.round(msgFontSize * 1.44);
+  while (msgFontSize >= 19) {
+    ctx.font = `${finalStyle.fontWeight === 'semibold' ? '600' : '500'} ${msgFontSize}px ${fontMeta.cssFamily}`;
+    lineH = Math.round(msgFontSize * 1.44);
+    const maxLinesFit = Math.max(2, Math.floor(maxAvailH / lineH));
+    msgLines = wrapTextLines(ctx, project.finalMessage.trim(), contentMaxW, maxLinesFit);
+    if (msgLines.length * lineH <= maxAvailH) break;
+    msgFontSize -= 2;
+  }
+
+  const headerBarH = 56;
+  const dividerH = 30;
+  const msgBlockH = msgLines.length * lineH;
+  const senderH = sender ? 64 : 26;
+  const bottomPad = 36;
+  const cardH = Math.min(
+    640,
+    Math.max(330, headerBarH + 28 + dividerH + msgBlockH + senderH + bottomPad),
+  );
+
+  // Vertically CENTER the final letter card on screen (matching Screenshot 2 live preview!)
+  const scale = 0.94 + enterT * 0.06;
+  const slideY = (1 - enterT) * 24;
+  const cardY = (VIDEO_HEIGHT - cardH) / 2 + slideY;
+  const cardRadius = 38;
 
   ctx.save();
   ctx.globalAlpha = enterT;
+  ctx.translate(VIDEO_WIDTH / 2, cardY + cardH / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-VIDEO_WIDTH / 2, -(cardY + cardH / 2));
 
+  // Soft outer glow + shadow matching live preview
   ctx.save();
-  ctx.shadowColor = isLight ? 'rgba(4, 7, 20, 0.45)' : 'rgba(3, 2, 14, 0.72)';
-  ctx.shadowBlur = 38;
-  ctx.shadowOffsetY = 14;
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 34);
+  ctx.shadowColor = isLight ? 'rgba(4, 7, 20, 0.48)' : 'rgba(3, 2, 14, 0.72)';
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetY = 18;
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
   const grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-  grad.addColorStop(0, hexToRgba(cardColors.surfaceBg, isLight ? 0.95 : 0.84));
-  grad.addColorStop(1, hexToRgba(cardColors.surfaceBgAlt, isLight ? 0.93 : 0.9));
+  grad.addColorStop(0, hexToRgba(cardColors.surfaceBg, isLight ? 0.96 : 0.88));
+  grad.addColorStop(1, hexToRgba(cardColors.surfaceBgAlt, isLight ? 0.94 : 0.92));
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.restore();
 
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 34);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = hexToRgba(cardColors.borderColor, isLight ? 0.55 : 0.48);
-  ctx.stroke();
+  // Clip interior and draw FULL theme pattern + decorative motif!
+  ctx.save();
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.clip();
 
-  let cursorY = cardY + 34;
-  const contentMaxW = cardW - 72;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
+  drawCardThemeBackdropCanvas(ctx, {
+    pattern: cardTheme.paperPattern,
+    x: cardX,
+    y: cardY,
+    w: cardW,
+    h: cardH,
+    radius: cardRadius,
+    accentColor: cardColors.accentColor,
+    badgeColor: cardColors.badgeColor,
+    borderColor: cardColors.borderColor,
+    glowHex: globalGlow.hex,
+    isLightPaper: isLight,
+  });
 
-  const recipientPhrase = formatRecipientPhrase(project.recipientName) || 'С тёплыми пожеланиями';
-  ctx.font = '700 18px "Manrope", system-ui, sans-serif';
-  ctx.fillStyle = isLight ? cardColors.badgeColor : cardColors.accentColor;
-  ctx.fillText(recipientPhrase.toUpperCase(), VIDEO_WIDTH / 2, cursorY);
-  cursorY += 34;
-
-  const senderReserved = project.senderName?.trim() ? 58 : 30;
-  const availH = Math.max(100, cardY + cardH - senderReserved - cursorY);
-  let msgFontSize = Math.min(28, Math.max(20, Math.round((finalStyle.fontSize + fontMeta.opticalSizeBoost) * 1.32)));
-  let msgLines: string[] = [];
-  let lineH = Math.round(msgFontSize * 1.4);
-
-  while (msgFontSize >= 16) {
-    ctx.font = `500 ${msgFontSize}px ${fontMeta.cssFamily}`;
-    lineH = Math.round(msgFontSize * 1.4);
-    const maxLinesFit = Math.max(2, Math.floor(availH / lineH));
-    msgLines = wrapTextLines(ctx, project.finalMessage.trim(), contentMaxW, maxLinesFit);
-    if (msgLines.length * lineH <= availH) break;
-    msgFontSize -= 2;
+  const finalDecor = resolveEffectiveFinalDecor(project, 'phone');
+  if (finalDecor.motif !== 'none') {
+    const safeDecor = resolveSafeCardDecorPresentation(finalDecor, {
+      editMode: false,
+      textLength: (project.finalMessage || '').length,
+      compactViewport: true,
+    });
+    drawCardDecorCanvas(ctx, {
+      motif: finalDecor.motif,
+      cardX,
+      cardY,
+      cardW,
+      cardH,
+      xPct: safeDecor.xPct,
+      yPct: safeDecor.yPct,
+      scale: safeDecor.scale,
+      opacity: safeDecor.opacity,
+      glowHex: isLight ? cardColors.accentColor : globalGlow.hex,
+      coreHex: isLight ? cardColors.badgeColor : globalGlow.coreHex,
+    });
   }
 
+  // Top header row matching Screenshot 2: small glowing sparkle badge + "Для мамы · Новогоднее созвездие"
+  const badgeCx = cardX + 44;
+  const badgeCy = cardY + 38;
+  ctx.save();
+  ctx.fillStyle = hexToRgba(cardColors.accentColor, 0.2);
+  ctx.beginPath();
+  ctx.arc(badgeCx, badgeCy, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = hexToRgba(cardColors.accentColor, 0.45);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = isLight ? cardColors.badgeColor : cardColors.accentColor;
+  ctx.font = '700 17px "Manrope", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('✦', badgeCx, badgeCy + 1);
+  ctx.restore();
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 19px "Manrope", system-ui, sans-serif';
+  ctx.fillStyle = isLight
+    ? hexToRgba(cardColors.badgeColor, 0.92)
+    : 'rgba(241, 245, 249, 0.9)';
+  const headLines = wrapTextLines(ctx, headerLine, cardW - 116, 1);
+  ctx.fillText(headLines[0] ?? headerLine, badgeCx + 30, badgeCy + 1);
+  ctx.restore();
+
+  // Subtle header separator line
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(cardColors.borderColor, 0.22);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cardX + 26, cardY + headerBarH + 10);
+  ctx.lineTo(cardX + cardW - 26, cardY + headerBarH + 10);
+  ctx.stroke();
+  ctx.restore();
+
+  // Center main message & divider cleanly in the remaining card area
+  const bodyTop = cardY + headerBarH + 22;
+  const bodyH = cardH - headerBarH - 22 - bottomPad;
+  const contentH = dividerH + msgBlockH + senderH;
+  let cursorY = bodyTop + Math.max(0, (bodyH - contentH) * 0.46);
+
+  // Decorative accent divider matching alignment
+  const divW = 86;
+  const divX =
+    effectiveAlign === 'left'
+      ? cardX + 46
+      : effectiveAlign === 'right'
+        ? cardX + cardW - 46 - divW
+        : VIDEO_WIDTH / 2 - divW / 2;
+  const lineGrad = ctx.createLinearGradient(divX, cursorY, divX + divW, cursorY);
+  lineGrad.addColorStop(0, hexToRgba(cardColors.accentColor, 0.25));
+  lineGrad.addColorStop(0.5, cardColors.accentColor);
+  lineGrad.addColorStop(1, hexToRgba(cardColors.accentColor, 0.25));
+  ctx.fillStyle = lineGrad;
+  ctx.fillRect(divX, cursorY, divW, 2.5);
+  cursorY += dividerH;
+
+  ctx.textAlign = effectiveAlign;
+  ctx.textBaseline = 'top';
+  ctx.font = `${finalStyle.fontWeight === 'semibold' ? '600' : '500'} ${msgFontSize}px ${fontMeta.cssFamily}`;
   ctx.fillStyle = textColor;
   for (const line of msgLines) {
-    ctx.fillText(line, VIDEO_WIDTH / 2, cursorY);
+    ctx.fillText(line, textX, cursorY);
     cursorY += lineH;
   }
 
-  if (project.senderName?.trim()) {
-    ctx.font = `600 24px ${fontMeta.cssFamily}`;
+  if (sender) {
+    cursorY += 20;
+    ctx.textAlign = effectiveAlign;
+    ctx.font = `italic 600 26px ${fontMeta.cssFamily}`;
     ctx.fillStyle = isLight ? cardColors.badgeColor : cardColors.accentColor;
-    ctx.fillText(
-      `— ${project.senderName.trim()}`,
-      VIDEO_WIDTH / 2,
-      cardY + cardH - 48,
-    );
+    ctx.fillText(`— ${sender}`, textX, cursorY);
   }
 
   ctx.restore();
+
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = hexToRgba(cardColors.borderColor, isLight ? 0.62 : 0.54);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+async function waitForEncoderQueue(
+  encoder: VideoEncoder | AudioEncoder,
+  maxQueue: number,
+  targetQueue: number,
+  getError: () => Error | null,
+  signal?: AbortSignal,
+  timeoutMs = 10_000,
+): Promise<void> {
+  if (encoder.encodeQueueSize <= maxQueue) return;
+
+  const deadline = performance.now() + timeoutMs;
+  while (encoder.encodeQueueSize > targetQueue) {
+    if (signal?.aborted) {
+      throw new DOMException('Рендер видео отменён', 'AbortError');
+    }
+    const err = getError();
+    if (err) throw err;
+    if (encoder.state === 'closed') return;
+    if (performance.now() > deadline) {
+      // Avoid hanging forever if a browser encoder stops firing dequeue events
+      return;
+    }
+
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        encoder.removeEventListener('dequeue', done);
+        resolve();
+      };
+      const timer = window.setTimeout(done, 80);
+      encoder.addEventListener('dequeue', done, { once: true });
+    });
+  }
+}
+
+async function flushEncoderSafely(
+  encoder: VideoEncoder | AudioEncoder,
+  getError: () => Error | null,
+  signal?: AbortSignal,
+  timeoutMs = 30_000,
+  onTick?: (remaining: number) => void,
+): Promise<void> {
+  let abortHandler: (() => void) | undefined;
+  let timer: number | undefined;
+  let ticker: number | undefined;
+
+  const flushPromise = encoder.flush();
+  const guardPromise = new Promise<never>((_resolve, reject) => {
+    timer = window.setTimeout(() => {
+      reject(
+        new Error(
+          'Кодировщик видео браузера не ответил при финализации (92%). Попробуйте перезагрузить страницу или использовать Chrome / Edge.',
+        ),
+      );
+    }, timeoutMs);
+
+    if (onTick) {
+      ticker = window.setInterval(() => {
+        const err = getError();
+        if (err) {
+          reject(err);
+          return;
+        }
+        onTick(encoder.encodeQueueSize);
+      }, 300);
+    }
+
+    if (signal) {
+      if (signal.aborted) {
+        reject(new DOMException('Рендер видео отменён', 'AbortError'));
+        return;
+      }
+      abortHandler = () => {
+        reject(new DOMException('Рендер видео отменён', 'AbortError'));
+      };
+      signal.addEventListener('abort', abortHandler, { once: true });
+    }
+  });
+
+  try {
+    await Promise.race([flushPromise, guardPromise]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (ticker !== undefined) clearInterval(ticker);
+    if (signal && abortHandler) {
+      signal.removeEventListener('abort', abortHandler);
+    }
+    // Prevent unhandled rejection if flushPromise rejects after guardPromise won
+    flushPromise.catch(() => {});
+  }
 }
 
 async function selectSupportedVideoConfig(): Promise<VideoEncoderConfig | null> {
@@ -602,21 +1065,32 @@ async function selectSupportedVideoConfig(): Promise<VideoEncoderConfig | null> 
     'avc1.42E01F', // Baseline Profile Level 3.1
   ];
 
-  for (const codec of candidates) {
-    const config: VideoEncoderConfig = {
-      codec,
-      width: VIDEO_WIDTH,
-      height: VIDEO_HEIGHT,
-      bitrate: VIDEO_BITRATE,
-      framerate: VIDEO_FPS,
-    };
-    try {
-      const support = await VideoEncoder.isConfigSupported(config);
-      if (support.supported) {
-        return support.config ?? config;
+  // Prefer realtime latency mode first so encoders don't stall on B-frame reordering at flush()
+  const preferencePasses: Array<Partial<VideoEncoderConfig>> = [
+    { latencyMode: 'realtime', hardwareAcceleration: 'no-preference' },
+    { latencyMode: 'realtime', hardwareAcceleration: 'prefer-software' },
+    { hardwareAcceleration: 'prefer-software' },
+    {},
+  ];
+
+  for (const extra of preferencePasses) {
+    for (const codec of candidates) {
+      const config: VideoEncoderConfig = {
+        codec,
+        width: VIDEO_WIDTH,
+        height: VIDEO_HEIGHT,
+        bitrate: VIDEO_BITRATE,
+        framerate: VIDEO_FPS,
+        ...extra,
+      };
+      try {
+        const support = await VideoEncoder.isConfigSupported(config);
+        if (support.supported) {
+          return support.config ?? config;
+        }
+      } catch {
+        // Try next profile
       }
-    } catch {
-      // Try next profile
     }
   }
   return null;
@@ -671,6 +1145,7 @@ async function prepareStereoAudioPcm(
 async function encodeAudioTrack(
   muxer: Muxer<ArrayBufferTarget>,
   pcm: AudioBuffer,
+  signal?: AbortSignal,
 ): Promise<void> {
   let encodeError: Error | null = null;
   const encoder = new AudioEncoder({
@@ -693,32 +1168,44 @@ async function encodeAudioTrack(
   const right = pcm.numberOfChannels > 1 ? pcm.getChannelData(1) : left;
   const chunkFrames = 1024;
 
-  for (let offset = 0; offset < pcm.length; offset += chunkFrames) {
+  try {
+    for (let offset = 0; offset < pcm.length; offset += chunkFrames) {
+      if (signal?.aborted) {
+        throw new DOMException('Рендер видео отменён', 'AbortError');
+      }
+      if (encodeError) throw encodeError;
+      const count = Math.min(chunkFrames, pcm.length - offset);
+      const planar = new Float32Array(count * 2);
+      planar.set(left.subarray(offset, offset + count), 0);
+      planar.set(right.subarray(offset, offset + count), count);
+
+      const audioData = new AudioData({
+        format: 'f32-planar',
+        sampleRate: AUDIO_SAMPLE_RATE,
+        numberOfFrames: count,
+        numberOfChannels: AUDIO_CHANNELS,
+        timestamp: Math.round((offset / AUDIO_SAMPLE_RATE) * 1_000_000),
+        data: planar,
+      });
+      encoder.encode(audioData);
+      audioData.close();
+
+      if (encoder.encodeQueueSize > 12) {
+        await waitForEncoderQueue(encoder, 12, 4, () => encodeError, signal);
+      }
+    }
+
+    await flushEncoderSafely(encoder, () => encodeError, signal, 20_000);
     if (encodeError) throw encodeError;
-    const count = Math.min(chunkFrames, pcm.length - offset);
-    const planar = new Float32Array(count * 2);
-    planar.set(left.subarray(offset, offset + count), 0);
-    planar.set(right.subarray(offset, offset + count), count);
-
-    const audioData = new AudioData({
-      format: 'f32-planar',
-      sampleRate: AUDIO_SAMPLE_RATE,
-      numberOfFrames: count,
-      numberOfChannels: AUDIO_CHANNELS,
-      timestamp: Math.round((offset / AUDIO_SAMPLE_RATE) * 1_000_000),
-      data: planar,
-    });
-    encoder.encode(audioData);
-    audioData.close();
-
-    if (encoder.encodeQueueSize > 16) {
-      await new Promise((r) => setTimeout(r, 2));
+  } finally {
+    if (encoder.state !== 'closed') {
+      try {
+        encoder.close();
+      } catch {
+        // Ignore close errors during cleanup
+      }
     }
   }
-
-  await encoder.flush();
-  encoder.close();
-  if (encodeError) throw encodeError;
 }
 
 export async function exportProjectToMp4(
@@ -751,24 +1238,28 @@ export async function exportProjectToMp4(
   const starBitmaps = await preloadStarBitmaps(project.stars);
   checkAbort();
 
-  // Compute storyboard durations (~25-38s crisp phone story)
+  // Compute cinematic storyboard durations (~48-65s with poetic intro + 10s rotating finale + centered letter)
   const stars = project.stars;
-  const sealedDuration = 2.0;
+  const introDuration = 3.4;
+  const sealedDuration = 2.6;
   const birthDuration = 3.9;
   const perStarDuration =
     stars.length <= 7
-      ? 3.1
-      : Math.max(1.9, Math.min(3.0, Number((22 / stars.length).toFixed(2))));
+      ? 3.8
+      : Math.max(2.6, Math.min(3.8, Number((27 / stars.length).toFixed(2))));
   const isTree = project.composition === 'tree';
-  const finalRevealDuration = isTree ? 8.2 : 4.35;
-  const finaleHoldDuration = 4.6;
+  const finalRevealDuration = isTree ? 8.2 : 4.6;
+  const finaleShowcaseDuration = 10.0;
+  const finaleLetterDuration = 6.2;
 
   const totalDurationSec =
+    introDuration +
     sealedDuration +
     birthDuration +
     stars.length * perStarDuration +
     finalRevealDuration +
-    finaleHoldDuration;
+    finaleShowcaseDuration +
+    finaleLetterDuration;
   const totalFrames = Math.ceil(totalDurationSec * VIDEO_FPS);
 
   // Check AAC audio support and decode background music if present
@@ -853,7 +1344,7 @@ export async function exportProjectToMp4(
         webglFailed = true;
       },
     },
-    { startSealed: true, manualRender: true },
+    { startSealed: true, manualRender: true, hideEnvelopeInFinale: true },
   );
 
   let videoEncoder: VideoEncoder | null = null;
@@ -896,13 +1387,24 @@ export async function exportProjectToMp4(
     videoEncoder.configure(videoConfig);
 
     // Phase boundary timestamps
-    const tBirthStart = sealedDuration;
+    const tSealedStart = introDuration;
+    const tBirthStart = tSealedStart + sealedDuration;
     const tStarsStart = tBirthStart + birthDuration;
     const tFinalRevealStart = tStarsStart + stars.length * perStarDuration;
-    const tFinaleHoldStart = tFinalRevealStart + finalRevealDuration;
+    const tFinaleShowcaseStart = tFinalRevealStart + finalRevealDuration;
+    const tFinaleLetterStart = tFinaleShowcaseStart + finaleShowcaseDuration;
 
-    let currentAct: 'sealed' | 'birthing' | 'star' | 'finalReveal' | 'constellation' =
-      'sealed';
+    // Hide envelope during the opening title screen so the starry sky shines cleanly
+    engine.setEnvelopeVisible(false);
+
+    let currentAct:
+      | 'intro'
+      | 'sealed'
+      | 'birthing'
+      | 'star'
+      | 'finalReveal'
+      | 'finaleShowcase'
+      | 'finaleLetter' = 'intro';
     let currentStarIdx = -1;
 
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
@@ -912,11 +1414,17 @@ export async function exportProjectToMp4(
       const t = frameIdx * FRAME_DT;
 
       // Trigger scene phase transitions deterministically
-      if (t < tBirthStart) {
-        currentAct = 'sealed';
+      if (t < tSealedStart) {
+        currentAct = 'intro';
+      } else if (t < tBirthStart) {
+        if (currentAct !== 'sealed') {
+          currentAct = 'sealed';
+          engine.setEnvelopeVisible(true);
+        }
       } else if (t < tStarsStart) {
         if (currentAct !== 'birthing') {
           currentAct = 'birthing';
+          engine.setEnvelopeVisible(true);
           engine.updateState(buildSceneState('birthing', stars[0]?.id ?? null, 1, false));
           engine.playBirthSequence();
         }
@@ -938,7 +1446,7 @@ export async function exportProjectToMp4(
             }
           }
         }
-      } else if (t < tFinaleHoldStart) {
+      } else if (t < tFinaleShowcaseStart) {
         if (currentAct !== 'finalReveal') {
           currentAct = 'finalReveal';
           engine.updateState(
@@ -946,14 +1454,31 @@ export async function exportProjectToMp4(
           );
           engine.playFinalReveal();
         }
-      } else {
-        if (currentAct !== 'constellation') {
-          currentAct = 'constellation';
+      } else if (t < tFinaleLetterStart) {
+        if (currentAct !== 'finaleShowcase') {
+          currentAct = 'finaleShowcase';
           engine.skipFinalReveal();
           engine.updateState(
             buildSceneState('constellation', null, stars.length, true),
           );
         }
+        const showcaseT = t - tFinaleShowcaseStart;
+        const p = Math.min(1, showcaseT / finaleShowcaseDuration);
+        engine.setManualFinaleShowcasePose(p, p * Math.PI * 1.45, p * Math.PI);
+      } else {
+        if (currentAct !== 'finaleLetter') {
+          currentAct = 'finaleLetter';
+        }
+        const letterT = t - tFinaleLetterStart;
+        const letterP = Math.min(1, letterT / finaleLetterDuration);
+        // Ease camera gently back slightly while keeping the constellation majestically spinning
+        const easeBack = 1 - Math.pow(1 - Math.min(1, letterT / 1.8), 3);
+        const zoomP = 1 - easeBack * 0.65;
+        engine.setManualFinaleShowcasePose(
+          zoomP,
+          Math.PI * 1.45 + letterP * Math.PI * 0.55,
+          Math.PI + letterP * Math.PI * 0.35,
+        );
       }
 
       // Render 3D scene frame
@@ -965,9 +1490,12 @@ export async function exportProjectToMp4(
 
       // Composite 2D typography & postcard overlays
       let stageLabel = 'Рендер 3D-сцены...';
-      if (currentAct === 'sealed') {
+      if (currentAct === 'intro') {
+        stageLabel = 'Вступление...';
+        drawOpeningIntroOverlay(ctx, project, t, introDuration);
+      } else if (currentAct === 'sealed') {
         stageLabel = 'Рендер конверта...';
-        drawEnvelopeOverlay(ctx, project, t, sealedDuration);
+        drawEnvelopeOverlay(ctx, project, t - tSealedStart, sealedDuration);
       } else if (currentAct === 'birthing') {
         stageLabel = 'Открытие конверта...';
         drawFinaleHeader(ctx, project, Math.min(1, (t - tBirthStart) / 0.5) * 0.85);
@@ -987,14 +1515,17 @@ export async function exportProjectToMp4(
           );
         }
       } else if (currentAct === 'finalReveal') {
-        stageLabel = 'Финальное созвездие...';
+        stageLabel = 'Сборка созвездия...';
         const revLocalT = t - tFinalRevealStart;
         drawFinaleHeader(ctx, project, easeOutCubic(Math.min(1, revLocalT / 0.6)));
+      } else if (currentAct === 'finaleShowcase') {
+        stageLabel = 'Вращение созвездия...';
+        drawFinaleHeader(ctx, project, 1);
       } else {
         stageLabel = 'Финальное поздравление...';
-        const holdLocalT = t - tFinaleHoldStart;
+        const letterLocalT = t - tFinaleLetterStart;
         drawFinaleHeader(ctx, project, 1);
-        drawFinalLetterOverlay(ctx, project, holdLocalT);
+        drawFinalLetterOverlay(ctx, project, letterLocalT);
       }
 
       // Encode frame
@@ -1013,14 +1544,35 @@ export async function exportProjectToMp4(
         onProgress?.({ progress: pct, stageLabel });
       }
 
-      // Backpressure + UI yield so browser stays responsive
-      if (videoEncoder.encodeQueueSize > 8 || frameIdx % 6 === 0) {
+      // Enforce genuine WebCodecs backpressure so flush() at 92% never stalls on a giant backlog
+      if (videoEncoder.encodeQueueSize > 5) {
+        await waitForEncoderQueue(
+          videoEncoder,
+          5,
+          2,
+          () => encodeError,
+          signal,
+        );
+      } else if (frameIdx % 4 === 0) {
         await new Promise((r) => setTimeout(r, 0));
       }
     }
 
     onProgress?.({ progress: 0.92, stageLabel: 'Завершаем видеопоток...' });
-    await videoEncoder.flush();
+    await flushEncoderSafely(
+      videoEncoder,
+      () => encodeError,
+      signal,
+      30_000,
+      (remaining) => {
+        if (remaining > 0) {
+          onProgress?.({
+            progress: 0.92,
+            stageLabel: `Завершаем видеопоток (в очереди: ${remaining})...`,
+          });
+        }
+      },
+    );
     videoEncoder.close();
     videoEncoder = null;
     if (encodeError) throw encodeError;
@@ -1028,7 +1580,7 @@ export async function exportProjectToMp4(
     if (audioEnabled && audioPcm) {
       checkAbort();
       onProgress?.({ progress: 0.95, stageLabel: 'Добавляем музыку в MP4...' });
-      await encodeAudioTrack(muxer, audioPcm);
+      await encodeAudioTrack(muxer, audioPcm, signal);
     }
 
     onProgress?.({ progress: 0.99, stageLabel: 'Сохраняем MP4...' });

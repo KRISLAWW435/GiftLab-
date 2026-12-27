@@ -37,6 +37,7 @@ export interface SharedStarGeometries {
   candyBand: THREE.TorusGeometry;
   hitProxy: THREE.SphereGeometry;
   pulseRing: THREE.RingGeometry;
+  pulseGlowPlane: THREE.PlaneGeometry;
   selectionRing: THREE.RingGeometry;
   sparklePoints: THREE.BufferGeometry;
 }
@@ -446,8 +447,9 @@ export function createSharedStarGeometries(): SharedStarGeometries {
     lanternHandle: new THREE.TorusGeometry(0.13, 0.022, 8, 20, Math.PI),
     candyBand: new THREE.TorusGeometry(0.096, 0.018, 6, 16),
     hitProxy: new THREE.SphereGeometry(1.12, 12, 10),
-    pulseRing: new THREE.RingGeometry(0.48, 0.59, 36),
-    selectionRing: new THREE.RingGeometry(0.58, 0.65, 40),
+    pulseRing: new THREE.RingGeometry(0.49, 0.53, 48),
+    pulseGlowPlane: new THREE.PlaneGeometry(1.5, 1.5),
+    selectionRing: new THREE.RingGeometry(0.58, 0.635, 48),
     sparklePoints,
   };
 }
@@ -485,6 +487,7 @@ export function disposeSharedStarGeometries(geos: SharedStarGeometries): void {
   geos.candyBand.dispose();
   geos.hitProxy.dispose();
   geos.pulseRing.dispose();
+  geos.pulseGlowPlane.dispose();
   geos.selectionRing.dispose();
   geos.sparklePoints.dispose();
 }
@@ -516,7 +519,7 @@ export class StarNode {
   private sparkleMat: THREE.PointsMaterial;
   private haloMat: THREE.SpriteMaterial;
   private flareMat: THREE.SpriteMaterial;
-  private pulseMat: THREE.MeshBasicMaterial;
+  private pulseMat: THREE.ShaderMaterial;
   private selectionRingMat: THREE.MeshBasicMaterial;
   private linkRingMat: THREE.MeshBasicMaterial;
   private hitMat: THREE.MeshBasicMaterial;
@@ -722,16 +725,41 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
     this.flareSprite.scale.set(1.05, 1.05, 1);
     this.group.add(this.flareSprite);
 
-    // Expanding selection pulse ring
-    this.pulseMat = new THREE.MeshBasicMaterial({
-      color: glow.hex,
+    // Soft feathered radial light ripple (replaces hard-edged solid ring)
+    this.pulseMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(glow.hex) },
+        uCore: { value: new THREE.Color(glow.coreHex) },
+        uOpacity: { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv * 2.0 - 1.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec3 uCore;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv);
+          float ring = exp(-pow((r - 0.68) * 10.5, 2.0));
+          float core = exp(-pow((r - 0.68) * 26.0, 2.0));
+          float alpha = (ring * 0.55 + core * 0.45) * uOpacity;
+          if (alpha < 0.004) discard;
+          vec3 col = mix(uColor, uCore, core * 0.72);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
       transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
     });
-    this.pulseRingMesh = new THREE.Mesh(geos.pulseRing, this.pulseMat);
+    this.pulseRingMesh = new THREE.Mesh(geos.pulseGlowPlane, this.pulseMat);
     this.pulseRingMesh.visible = false;
     this.group.add(this.pulseRingMesh);
 
@@ -1057,7 +1085,8 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
     this.sparkleMat.color.set(glow.coreHex);
     this.haloMat.color.set(glow.hex);
     this.flareMat.color.set(glow.coreHex);
-    this.pulseMat.color.set(glow.hex);
+    this.pulseMat.uniforms.uColor.value.set(glow.hex);
+    this.pulseMat.uniforms.uCore.value.set(glow.coreHex);
     this.selectionRingMat.color.set(glow.coreHex);
   }
 
@@ -1297,13 +1326,13 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
       this.linkRingMesh.visible = false;
     }
 
-    // Expanding pulse ring on selection
+    // Expanding soft starlight ripple on selection/birth
     if (this.pulseTimer > 0) {
-      this.pulseTimer = Math.max(0, this.pulseTimer - dt * 1.35);
+      this.pulseTimer = Math.max(0, this.pulseTimer - dt * 1.45);
       const progress = 1 - this.pulseTimer;
       this.pulseRingMesh.quaternion.copy(cameraQuat);
-      this.pulseRingMesh.scale.setScalar(0.8 + progress * 2.1);
-      this.pulseMat.opacity = Math.sin(this.pulseTimer * Math.PI) * 0.72;
+      this.pulseRingMesh.scale.setScalar(0.75 + progress * 1.35);
+      this.pulseMat.uniforms.uOpacity.value = Math.sin(this.pulseTimer * Math.PI) * 0.34;
       if (this.pulseTimer === 0) {
         this.pulseRingMesh.visible = false;
       }

@@ -303,6 +303,116 @@ export function Constellation2DFallback({
               </g>
             );
           })()}
+          {composition === 'snowflake' && stars.length > 0 && (() => {
+            const pts = stars.map((s) =>
+              worldToPercent(s.position.x, s.position.y, extentX, extentY, appliedLayout),
+            );
+            const hubPt = pts.reduce(
+              (best, p) =>
+                Math.hypot(p.left - 50, p.top - 50) <
+                Math.hypot(best.left - 50, best.top - 50)
+                  ? p
+                  : best,
+              pts[0],
+            );
+            const cx = hubPt.left;
+            const cy = hubPt.top;
+            const maxR = Math.max(
+              22,
+              ...pts.map((p) => Math.hypot(p.left - cx, p.top - cy)),
+            ) * 1.24;
+            const flakeColors = ['#e0f2fe', '#a5f3fc', '#bae6fd', '#ddd6fe'];
+            const nodes: Array<{ x: number; y: number; sz: number; kind: 'snow' | 'star' | 'orb'; color: string; key: string }> = [];
+            for (let arm = 0; arm < 6; arm++) {
+              const a = (arm / 6) * Math.PI * 2 - Math.PI / 2;
+              const nextA = ((arm + 1) / 6) * Math.PI * 2 - Math.PI / 2;
+              const cosA = Math.cos(a);
+              const sinA = Math.sin(a);
+              for (let s = 1; s <= 5; s++) {
+                const r = (s / 5) * maxR;
+                nodes.push({
+                  x: cx + cosA * r,
+                  y: cy + sinA * r,
+                  sz: s === 5 ? 1.5 : s === 3 ? 1.25 : 0.85,
+                  kind: s % 2 === 0 ? 'snow' : 'star',
+                  color: flakeColors[(arm + s) % flakeColors.length],
+                  key: `sf-m-${arm}-${s}`,
+                });
+              }
+              // Hex ring dots
+              for (let h = 1; h <= 2; h++) {
+                const t = h / 3;
+                const rr = maxR * 0.34;
+                nodes.push({
+                  x: cx + (Math.cos(a) * (1 - t) + Math.cos(nextA) * t) * rr,
+                  y: cy + (Math.sin(a) * (1 - t) + Math.sin(nextA) * t) * rr,
+                  sz: 0.72,
+                  kind: 'orb',
+                  color: '#bae6fd',
+                  key: `sf-h-${arm}-${h}`,
+                });
+              }
+              // Chevron twigs
+              for (const side of [-1, 1]) {
+                for (const [baseR, twigLen, angDeg] of [
+                  [0.46, 0.25, 52],
+                  [0.72, 0.2, 52],
+                ]) {
+                  const brA = (angDeg * Math.PI) / 180;
+                  for (const frac of [0.55, 1]) {
+                    const u = twigLen * frac * maxR;
+                    const lx = side * Math.sin(brA) * u;
+                    const ly = baseR * maxR + Math.cos(brA) * u;
+                    nodes.push({
+                      x: cx + (lx * sinA + ly * cosA),
+                      y: cy + (-lx * cosA + ly * sinA),
+                      sz: frac === 1 ? 0.95 : 0.68,
+                      kind: frac === 1 ? 'star' : 'orb',
+                      color: flakeColors[(arm + (side > 0 ? 1 : 2)) % flakeColors.length],
+                      key: `sf-t-${arm}-${side}-${baseR}-${frac}`,
+                    });
+                  }
+                }
+              }
+            }
+            return (
+              <g pointerEvents="none">
+                <defs>
+                  <radialGradient id="gl-snowflake-center-halo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+                    <stop offset="45%" stopColor="#7dd3fc" stopOpacity="0.34" />
+                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                {nodes.map((s) => {
+                  if (s.kind === 'snow') {
+                    const sr = s.sz * 1.25;
+                    return (
+                      <g key={s.key} stroke="#e0f2fe" strokeWidth="0.28" strokeOpacity="0.92" strokeLinecap="round">
+                        <line x1={s.x} y1={s.y - sr} x2={s.x} y2={s.y + sr} />
+                        <line x1={s.x - sr * 0.86} y1={s.y - sr * 0.5} x2={s.x + sr * 0.86} y2={s.y + sr * 0.5} />
+                        <line x1={s.x - sr * 0.86} y1={s.y + sr * 0.5} x2={s.x + sr * 0.86} y2={s.y - sr * 0.5} />
+                      </g>
+                    );
+                  }
+                  if (s.kind === 'star') {
+                    return (
+                      <path
+                        key={s.key}
+                        d={`M${s.x} ${s.y - s.sz * 1.35} L${s.x + s.sz * 0.3} ${s.y - s.sz * 0.3} L${s.x + s.sz * 1.35} ${s.y} L${s.x + s.sz * 0.3} ${s.y + s.sz * 0.3} L${s.x} ${s.y + s.sz * 1.35} L${s.x - s.sz * 0.3} ${s.y + s.sz * 0.3} L${s.x - s.sz * 1.35} ${s.y} L${s.x - s.sz * 0.3} ${s.y - s.sz * 0.3} Z`}
+                        fill="#f0f9ff"
+                        fillOpacity="0.92"
+                      />
+                    );
+                  }
+                  return (
+                    <circle key={s.key} cx={s.x} cy={s.y} r={s.sz * 1.1} fill={s.color} fillOpacity="0.56" />
+                  );
+                })}
+                <circle cx={cx} cy={cy} r={maxR * 0.36} fill="url(#gl-snowflake-center-halo)" />
+              </g>
+            );
+          })()}
           {activeConnections.map((conn) => {
             const fromStar = starMap.get(conn.from);
             const toStar = starMap.get(conn.to);

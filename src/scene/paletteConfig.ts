@@ -74,49 +74,49 @@ export const COSMIC_PALETTES: Record<CosmicPaletteId, CosmicPaletteConfig> = {
     lineTint: '#c4b5fd',
     fogColor: '#08040e',
     cssGradient:
-      'radial-gradient(circle at 22% 28%, rgba(124,58,237,0.34), transparent 54%), radial-gradient(circle at 78% 72%, rgba(157,23,77,0.28), transparent 54%), linear-gradient(155deg, #06040a 0%, #1d0c30 52%, #170818 100%)',
+      'radial-gradient(ellipse 80% 56% at 18% 24%, rgba(124,58,237,0.34), transparent 58%), radial-gradient(ellipse 70% 52% at 84% 72%, rgba(157,23,77,0.28), transparent 56%), radial-gradient(ellipse 64% 40% at 52% 48%, rgba(139,92,246,0.14), transparent 60%), linear-gradient(150deg, #04030b 0%, #160928 50%, #0f0516 100%)',
   },
   aurora: {
     id: 'aurora',
     name: 'Северное сияние',
-    description: 'Бездонный ночной космос, бирюзовые всполохи и изумрудное свечение',
-    deepColor: '#05080f',
-    midColor: '#0b2b3a',
+    description: 'Переливающиеся изумрудные, бирюзовые и сиреневые ленты по всему небу',
+    deepColor: '#040a18',
+    midColor: '#0a2d3f',
     nebulaPrimary: '#2dd4bf',
-    nebulaSecondary: '#6d28d9',
+    nebulaSecondary: '#8b5cf6',
     dustTint: '#a7f3d0',
     lineTint: '#7dd3fc',
-    fogColor: '#060a12',
+    fogColor: '#050c19',
     cssGradient:
-      'radial-gradient(circle at 25% 24%, rgba(45,212,191,0.30), transparent 54%), radial-gradient(circle at 76% 74%, rgba(109,40,217,0.26), transparent 52%), linear-gradient(155deg, #05080f 0%, #0b2b3a 52%, #0c081d 100%)',
+      'radial-gradient(ellipse 92% 44% at 22% 30%, rgba(16,185,129,0.52), transparent 62%), radial-gradient(ellipse 84% 40% at 78% 42%, rgba(34,211,238,0.44), transparent 58%), radial-gradient(ellipse 76% 42% at 52% 18%, rgba(139,92,246,0.42), transparent 60%), linear-gradient(160deg, #040917 0%, #07293b 48%, #141036 100%)',
   },
   galaxy: {
     id: 'galaxy',
     name: 'Золотая галактика',
     description: 'Бархатный космос, сливовая туманность и тёплая золотая пыльца',
-    deepColor: '#07040b',
-    midColor: '#230e36',
+    deepColor: '#080510',
+    midColor: '#291140',
     nebulaPrimary: '#f59e0b',
-    nebulaSecondary: '#881337',
+    nebulaSecondary: '#9f1239',
     dustTint: '#fde68a',
     lineTint: '#fcd34d',
-    fogColor: '#090510',
+    fogColor: '#0a0612',
     cssGradient:
-      'radial-gradient(circle at 28% 26%, rgba(245,158,11,0.26), transparent 50%), radial-gradient(circle at 75% 70%, rgba(136,19,55,0.32), transparent 55%), linear-gradient(155deg, #07040b 0%, #220e35 55%, #160917 100%)',
+      'radial-gradient(ellipse 78% 54% at 26% 24%, rgba(217,119,6,0.28), transparent 56%), radial-gradient(ellipse 74% 56% at 78% 72%, rgba(136,19,55,0.32), transparent 58%), radial-gradient(ellipse 66% 36% at 50% 46%, rgba(168,85,247,0.14), transparent 62%), linear-gradient(150deg, #05030a 0%, #1a0a29 50%, #110513 100%)',
   },
   dawn: {
     id: 'dawn',
     name: 'Космический рассвет',
     description: 'Бордово-сливовый небосвод, розовые облака и нежный сиреневый свет',
-    deepColor: '#0a040d',
-    midColor: '#360d2d',
+    deepColor: '#0c0512',
+    midColor: '#3f1035',
     nebulaPrimary: '#fb7185',
     nebulaSecondary: '#9333ea',
     dustTint: '#fecdd3',
     lineTint: '#fda4af',
-    fogColor: '#0e0513',
+    fogColor: '#100616',
     cssGradient:
-      'radial-gradient(circle at 24% 28%, rgba(251,113,133,0.30), transparent 52%), radial-gradient(circle at 78% 72%, rgba(147,51,234,0.28), transparent 54%), linear-gradient(155deg, #0a040d 0%, #360d2d 52%, #180823 100%)',
+      'radial-gradient(ellipse 78% 54% at 22% 28%, rgba(225,29,72,0.30), transparent 56%), radial-gradient(ellipse 76% 52% at 80% 70%, rgba(126,34,206,0.30), transparent 56%), radial-gradient(ellipse 64% 38% at 52% 48%, rgba(251,146,60,0.13), transparent 60%), linear-gradient(150deg, #07030b 0%, #260920 52%, #12051b 100%)',
   },
 };
 
@@ -132,18 +132,18 @@ export const HOLIDAY_BACKDROPS: HolidayBackdropConfig[] = [
   {
     id: 'none',
     name: 'Космическое небо',
-    description: 'Классические туманности выбранной палитры',
+    description: 'Глубокий Млечный Путь и сияющие туманности',
     accentHex: '#a78bfa',
     cssGradient:
-      'radial-gradient(circle at 30% 25%, rgba(124,58,237,0.35), transparent 55%), linear-gradient(155deg, #070510 0%, #1c1032 55%, #0d0818 100%)',
+      'radial-gradient(ellipse 80% 54% at 24% 24%, rgba(124,58,237,0.34), transparent 58%), radial-gradient(ellipse 70% 48% at 78% 74%, rgba(190,24,93,0.22), transparent 56%), linear-gradient(150deg, #04030c 0%, #140928 52%, #0a0414 100%)',
   },
   {
     id: 'aurora_ribbons',
     name: 'Северное сияние',
-    description: 'Переливающиеся изумрудные и бирюзовые ленты на ночном небе',
+    description: 'Переливающиеся изумрудные, бирюзовые и сиреневые ленты по всему небу',
     accentHex: '#2dd4bf',
     cssGradient:
-      'linear-gradient(160deg, #030916 0%, #072033 42%, #0a3c42 66%, #131138 100%)',
+      'radial-gradient(ellipse 96% 42% at 20% 34%, rgba(16,185,129,0.58), transparent 62%), radial-gradient(ellipse 86% 38% at 80% 48%, rgba(34,211,238,0.48), transparent 58%), radial-gradient(ellipse 78% 40% at 50% 18%, rgba(168,85,247,0.44), transparent 60%), linear-gradient(160deg, #030918 0%, #072d3e 48%, #151038 100%)',
   },
   {
     id: 'snowfall',
@@ -583,6 +583,7 @@ export interface BuiltinMusicTrackMeta {
   mood: string;
   assetPath?: string;
   filename?: string;
+  occasions?: OccasionId[];
 }
 
 export const MUSIC_TRACKS: BuiltinMusicTrackMeta[] = [
@@ -592,6 +593,14 @@ export const MUSIC_TRACKS: BuiltinMusicTrackMeta[] = [
     mood: 'Тёплая космическая мелодия (по умолчанию)',
     assetPath: '/assets/audio/Magical_and_Joyful_Cover.mp3',
     filename: 'Magical_and_Joyful_Cover.mp3',
+  },
+  {
+    id: 'last_christmas',
+    name: 'Last Christmas',
+    mood: 'Wham! · новогодний хит',
+    assetPath: '/assets/aistudio/Wham__-_Last_Christmas__hitmos.fm__a7f66ddb.mp3',
+    filename: 'Last_Christmas.mp3',
+    occasions: ['new_year'],
   },
   {
     id: 'cosmic_drift',
@@ -613,6 +622,18 @@ export const MUSIC_TRACKS: BuiltinMusicTrackMeta[] = [
     mood: 'Тишина космического пространства',
   },
 ];
+
+export function getMusicTracksForOccasion(
+  occasion: OccasionId,
+  selectedTrackId?: MusicTrackId,
+): BuiltinMusicTrackMeta[] {
+  return MUSIC_TRACKS.filter(
+    (track) =>
+      !track.occasions ||
+      track.occasions.includes(occasion) ||
+      track.id === selectedTrackId,
+  );
+}
 
 export const LEGACY_SYNTH_TRACK_NAMES: Partial<Record<MusicTrackId, string>> = {
   stardust: 'Колыбельная звёзд',
@@ -1704,7 +1725,8 @@ export interface CardThemeConfig {
     | 'ny_frost'
     | 'ny_gold'
     | 'ny_pine'
-    | 'ny_snow';
+    | 'ny_snow'
+    | 'ny_aurora';
   isNewYear?: boolean;
 }
 
@@ -1866,6 +1888,24 @@ export const CARD_THEMES: Record<CardThemeId, CardThemeConfig> = {
     paperPattern: 'ny_snow',
     isNewYear: true,
   },
+  ny_aurora: {
+    id: 'ny_aurora',
+    name: 'Северное сияние',
+    description: 'Полярная ночь, переливы изумрудной и сиреневой авроры, искры звёзд',
+    isLightPaper: false,
+    defaultSurfaceBg: '#0B2235',
+    surfaceBgAlt: '#071422',
+    borderColor: '#67E8F9',
+    defaultAccentColor: '#2DD4BF',
+    defaultTextColor: '#F0FDFA',
+    defaultBadgeColor: '#C4B5FD',
+    defaultFontId: 'comfortaa',
+    defaultTextShadow: 'soft',
+    defaultTextAccent: 'line',
+    defaultDecorMotif: 'sparkles',
+    paperPattern: 'ny_aurora',
+    isNewYear: true,
+  },
 };
 
 export const CLASSIC_CARD_THEME_LIST: CardThemeConfig[] = [
@@ -1881,6 +1921,7 @@ export const NEW_YEAR_CARD_THEME_LIST: CardThemeConfig[] = [
   CARD_THEMES.ny_frost,
   CARD_THEMES.ny_pine,
   CARD_THEMES.ny_snow_paper,
+  CARD_THEMES.ny_aurora,
 ];
 
 export const CARD_THEME_LIST: CardThemeConfig[] = [
@@ -2850,43 +2891,36 @@ export function applyCompositionPreset(
     nextPositions = computeTreeSpiralPositions(count);
     // Intentionally leave edgePairs EMPTY so the tree is formed purely by sparkling spiral stars!
   } else if (presetId === 'snowflake') {
-    // Symmetrical winter snowflake: center crystal (index 0) + 6 crystalline rays (expands gracefully to 20 stars)
+    // Pure crystalline snowflake made of micro-stars & snowflakes: NO rigid connecting lines!
+    // Center crystal hub (index 0) + 6 symmetrical ray stars (expands gracefully to 20 stars)
     if (count <= 5) {
       nextPositions = [
-        { x: 0, y: 0, z: 0.72 },
+        { x: 0, y: 0, z: 0.2 },
         { x: 0, y: 2.35, z: 0.05 },
-        { x: 2.05, y: 0, z: -0.25 },
+        { x: 2.15, y: 0, z: -0.18 },
         { x: 0, y: -2.35, z: 0.05 },
-        { x: -2.05, y: 0, z: -0.25 },
+        { x: -2.15, y: 0, z: -0.18 },
       ];
-      edgePairs.push([0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]);
     } else if (count === 6) {
       nextPositions = [
-        { x: 0, y: 0, z: 0.72 },
+        { x: 0, y: 0, z: 0.2 },
         { x: 0, y: 2.4, z: 0.1 },
-        { x: 2.08, y: 1.2, z: -0.2 },
-        { x: 2.08, y: -1.2, z: 0.2 },
-        { x: -2.08, y: -1.2, z: -0.2 },
-        { x: -2.08, y: 1.2, z: 0.2 },
+        { x: 2.08, y: 1.2, z: -0.18 },
+        { x: 2.08, y: -1.2, z: 0.18 },
+        { x: -2.08, y: -1.2, z: -0.18 },
+        { x: -2.08, y: 1.2, z: 0.18 },
       ];
-      for (let i = 1; i < 6; i++) edgePairs.push([0, i]);
-      edgePairs.push([1, 2], [2, 3], [3, 4], [4, 5], [5, 1]);
     } else {
       // Classic 6-ray snowflake with center hub
-      nextPositions.push({ x: 0, y: 0, z: 0.8 });
-      const innerR = 2.05;
+      nextPositions.push({ x: 0, y: 0, z: 0.2 });
+      const innerR = 2.15;
       const rayCount = 6;
       for (let i = 0; i < rayCount; i++) {
         const angle = (i / rayCount) * Math.PI * 2 + Math.PI / 2;
         const x = Number((Math.cos(angle) * innerR).toFixed(2));
         const y = Number((Math.sin(angle) * innerR).toFixed(2));
-        const z = Number((i % 2 === 0 ? 0.18 : -0.22).toFixed(2));
+        const z = Number((i % 2 === 0 ? 0.16 : -0.18).toFixed(2));
         nextPositions.push({ x, y, z });
-        edgePairs.push([0, i + 1]);
-      }
-      for (let i = 0; i < rayCount; i++) {
-        const nextIdx = ((i + 1) % rayCount) + 1;
-        edgePairs.push([i + 1, nextIdx]);
       }
       // Extra stars form a crisp outer crystal crown ring
       const outerCount = count - 1 - rayCount;
@@ -2895,15 +2929,14 @@ export function applyCompositionPreset(
         const ringStep = Math.floor(j / rayCount);
         const angle = (rayIdx / rayCount) * Math.PI * 2 + Math.PI / 2 + ringStep * (Math.PI / 6);
         const r = innerR + 1.15 + ringStep * 0.55;
-        const idx = nextPositions.length;
         nextPositions.push({
           x: Number((Math.cos(angle) * r).toFixed(2)),
           y: Number((Math.sin(angle) * r).toFixed(2)),
-          z: Number((ringStep % 2 === 0 ? -0.35 : 0.35).toFixed(2)),
+          z: Number((ringStep % 2 === 0 ? -0.24 : 0.24).toFixed(2)),
         });
-        edgePairs.push([rayIdx + 1, idx]);
       }
     }
+    // Intentionally leave edgePairs EMPTY so the snowflake glows from micro-stars and snowflakes!
   } else {
     // Free graceful constellation arc (expands cleanly up to 20 stars)
     for (let i = 0; i < count; i++) {
@@ -3363,7 +3396,7 @@ export const EDITOR_SHAPE_TEMPLATES: EditorShapeTemplate[] = [
   {
     id: 'winter_snowflake',
     name: 'Зимняя снежинка',
-    hint: '6 морозных лучей и бирюзовый лёд',
+    hint: 'Кристалл из микро-звёзд и снежинок',
     composition: 'snowflake',
     paletteId: 'lavender',
     globalGlowColor: 'turquoise',

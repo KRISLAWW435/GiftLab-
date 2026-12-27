@@ -37,29 +37,51 @@ export class ParticleField {
     glowTex: THREE.Texture,
     lowPerformance: boolean,
   ) {
-    const bgCount = lowPerformance ? 240 : 520;
-    this.dustCount = lowPerformance ? 65 : 140;
+    const bgCount = lowPerformance ? 420 : 920;
+    this.dustCount = lowPerformance ? 75 : 165;
 
-    // 1. Distant multi-shell background starfield
+    // 1. Distant multi-shell background starfield with Milky Way galactic band concentration
     const bgPositions = new Float32Array(bgCount * 3);
     const bgColors = new Float32Array(bgCount * 3);
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < bgCount; i++) {
-      const r = 26 + Math.random() * 40;
+      const r = 26 + Math.random() * 44;
+      const inBand = i < bgCount * 0.62;
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const phi = inBand
+        ? Math.PI * 0.5 + (Math.random() - 0.5) * 0.58 * (Math.random() * 0.7 + 0.3)
+        : Math.acos(2 * Math.random() - 1);
 
-      bgPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      bgPositions[i * 3 + 1] = r * Math.cos(phi);
-      bgPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      let sx = r * Math.sin(phi) * Math.cos(theta);
+      let sy = r * Math.cos(phi);
+      const sz = r * Math.sin(phi) * Math.sin(theta);
+
+      // Tilt the Milky Way plane diagonally (~34°) for a sweeping dramatic vista
+      if (inBand) {
+        const tilt = 0.59;
+        const cosT = Math.cos(tilt);
+        const sinT = Math.sin(tilt);
+        const rx = sx * cosT - sy * sinT;
+        const ry = sx * sinT + sy * cosT;
+        sx = rx;
+        sy = ry;
+      }
+
+      bgPositions[i * 3] = sx;
+      bgPositions[i * 3 + 1] = sy;
+      bgPositions[i * 3 + 2] = sz;
 
       const tintPick = Math.random();
-      if (tintPick < 0.6) tmpCol.set('#f8fafc');
-      else if (tintPick < 0.8) tmpCol.set('#bae6fd');
-      else tmpCol.set('#f5d0fe');
+      if (tintPick < 0.42) tmpCol.set('#f8fafc');
+      else if (tintPick < 0.64) tmpCol.set('#bae6fd');
+      else if (tintPick < 0.8) tmpCol.set('#e9d5ff');
+      else if (tintPick < 0.92) tmpCol.set('#fef08a');
+      else tmpCol.set('#fbcfe8');
 
-      const brightness = 0.55 + Math.random() * 0.45;
+      const brightness = inBand
+        ? 0.42 + Math.pow(Math.random(), 0.75) * 0.58
+        : 0.36 + Math.random() * 0.56;
       bgColors[i * 3] = tmpCol.r * brightness;
       bgColors[i * 3 + 1] = tmpCol.g * brightness;
       bgColors[i * 3 + 2] = tmpCol.b * brightness;
@@ -70,11 +92,11 @@ export class ParticleField {
     this.bgGeo.setAttribute('color', new THREE.BufferAttribute(bgColors, 3));
 
     this.bgMat = new THREE.PointsMaterial({
-      size: 0.28,
+      size: 0.34,
       map: glowTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.94,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       sizeAttenuation: true,

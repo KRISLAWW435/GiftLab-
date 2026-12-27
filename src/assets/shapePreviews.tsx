@@ -480,36 +480,64 @@ export function CompositionPresetPreview({
   }
 
   if (preset === 'snowflake') {
-    const rays = [0, 60, 120, 180, 240, 300].map((deg) => {
-      const a = (deg * Math.PI) / 180 - Math.PI / 2;
-      return [24 + Math.cos(a) * 14, 20 + Math.sin(a) * 14];
-    });
+    const cx = 24;
+    const cy = 20;
+    const renderFourPoint = (x: number, y: number, r: number, key: string, fill = '#f0f9ff') => {
+      const inner = r * 0.28;
+      const d = `M${x} ${y - r} L${x + inner} ${y - inner} L${x + r} ${y} L${x + inner} ${y + inner} L${x} ${y + r} L${x - inner} ${y + inner} L${x - r} ${y} L${x - inner} ${y - inner} Z`;
+      return <path key={key} d={d} fill={fill} />;
+    };
+    const renderMicroFlake = (x: number, y: number, r: number, key: string) => (
+      <g key={key} stroke="#e0f2fe" strokeWidth="0.65" strokeLinecap="round">
+        <line x1={x} y1={y - r} x2={x} y2={y + r} />
+        <line x1={x - r * 0.86} y1={y - r * 0.5} x2={x + r * 0.86} y2={y + r * 0.5} />
+        <line x1={x - r * 0.86} y1={y + r * 0.5} x2={x + r * 0.86} y2={y - r * 0.5} />
+      </g>
+    );
+    const arms = [0, 60, 120, 180, 240, 300];
     return (
       <svg viewBox="0 0 48 40" className={`${className} gl-icon-3d`} fill="none" aria-hidden="true">
         <defs>
-          <radialGradient id={nodeGradId} cx="35%" cy="35%" r="70%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="55%" stopColor="#a5f3fc" />
-            <stop offset="100%" stopColor={color} />
+          <radialGradient id={`${nodeGradId}-snow-halo`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="42%" stopColor="#7dd3fc" stopOpacity="0.82" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <polygon
-          points={rays.map((p) => p.join(',')).join(' ')}
-          stroke="rgba(255,255,255,0.52)"
-          strokeWidth="1.2"
+        {arms.map((deg, idx) => {
+          const a = (deg * Math.PI) / 180 - Math.PI / 2;
+          const nextA = ((deg + 60) * Math.PI) / 180 - Math.PI / 2;
+          const tipX = cx + Math.cos(a) * 15.2;
+          const tipY = cy + Math.sin(a) * 15.2;
+          const midX = cx + Math.cos(a) * 9.5;
+          const midY = cy + Math.sin(a) * 9.5;
+          const hexX = cx + Math.cos((a + nextA) * 0.5) * 5.6;
+          const hexY = cy + Math.sin((a + nextA) * 0.5) * 5.6;
+          const leftA = a - 0.34;
+          const rightA = a + 0.34;
+          const chevLX = cx + Math.cos(leftA) * 11.4;
+          const chevLY = cy + Math.sin(leftA) * 11.4;
+          const chevRX = cx + Math.cos(rightA) * 11.4;
+          const chevRY = cy + Math.sin(rightA) * 11.4;
+          return (
+            <g key={`arm-${deg}`}>
+              <circle cx={midX} cy={midY} r="1.45" fill={idx % 2 === 0 ? '#a5f3fc' : '#ddd6fe'} fillOpacity="0.7" />
+              <circle cx={hexX} cy={hexY} r="0.95" fill="#bae6fd" fillOpacity="0.85" />
+              <circle cx={chevLX} cy={chevLY} r="0.85" fill="#ffffff" fillOpacity="0.88" />
+              <circle cx={chevRX} cy={chevRY} r="0.85" fill="#ffffff" fillOpacity="0.88" />
+              {idx % 2 === 0
+                ? renderMicroFlake(midX, midY, 2.1, `mf-${idx}`)
+                : renderFourPoint(midX, midY, 2.2, `sp-mid-${idx}`, '#cffafe')}
+              {renderFourPoint(tipX, tipY, 2.65, `sp-tip-${idx}`, '#ffffff')}
+            </g>
+          );
+        })}
+        <circle cx={cx} cy={cy} r="5.6" fill={`url(#${nodeGradId}-snow-halo)`} />
+        <path
+          d="M24 14.2 L24.9 18.6 L28.2 16.5 L25.6 19.6 L29.8 20 L25.6 20.4 L28.2 23.5 L24.9 21.4 L24 25.8 L23.1 21.4 L19.8 23.5 L22.4 20.4 L18.2 20 L22.4 19.6 L19.8 16.5 L23.1 18.6 Z"
+          fill="#f0f9ff"
         />
-        {rays.map(([x, y], i) => (
-          <line
-            key={`sf-${i}`}
-            x1="24"
-            y1="20"
-            x2={x}
-            y2={y}
-            stroke="rgba(255,255,255,0.82)"
-            strokeWidth="1.4"
-          />
-        ))}
-        {renderNodes([[24, 20], ...rays], 0)}
+        <circle cx={cx} cy={cy} r="1.45" fill="#ffffff" />
       </svg>
     );
   }

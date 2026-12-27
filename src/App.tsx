@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AgeGate } from './components/AgeGate';
 import { CosmicBackdrop } from './components/CosmicBackdrop';
 import { EditorLayout } from './components/EditorLayout';
+import { KidWizardEditor } from './components/KidWizardEditor';
 import {
   PreviewWorkspace,
   type PreviewProjectMap,
@@ -23,11 +25,13 @@ import type {
   ParentToIframeMessage,
   PreviewJumpTarget,
 } from './preview/previewProtocol';
-import type {
-  ConstellationProject,
-  ConstellationStar,
-  DeviceLayoutKey,
-  RecipientPhase,
+import {
+  AGE_MODE_STORAGE_KEY,
+  type AgeMode,
+  type ConstellationProject,
+  type ConstellationStar,
+  type DeviceLayoutKey,
+  type RecipientPhase,
 } from './types/project';
 
 function mergeStarPatchLocal(
@@ -73,6 +77,17 @@ function mergeProjectPatchLocal(
 }
 
 type AppScreen = 'start' | 'editor' | 'preview';
+
+function readInitialAgeMode(): AgeMode | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(AGE_MODE_STORAGE_KEY);
+    if (raw === 'kid' || raw === 'adult') return raw;
+  } catch {
+    // ignore storage access issues
+  }
+  return null;
+}
 
 function getPreviewParams(): {
   isPreviewIframe: boolean;
@@ -344,6 +359,7 @@ function PreviewIframeHost({
 }
 
 function StudioApp() {
+  const [ageMode, setAgeMode] = useState<AgeMode | null>(() => readInitialAgeMode());
   const [projects, setProjects] = useState<ConstellationProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [screen, setScreen] = useState<AppScreen>('start');
@@ -356,6 +372,15 @@ function StudioApp() {
   const saveTimerRef = useRef<number | null>(null);
   const editVersionRef = useRef(0);
   const previewReturnScreenRef = useRef<'start' | 'editor'>('start');
+
+  const handleSelectAgeMode = useCallback((mode: AgeMode) => {
+    setAgeMode(mode);
+    try {
+      window.localStorage.setItem(AGE_MODE_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
 
   const reloadProjects = useCallback(async () => {
     try {
@@ -472,13 +497,23 @@ function StudioApp() {
   );
 
   const backdropPaletteId =
-    screen === 'start' ? 'lavender' : (activeProject?.paletteId ?? 'lavender');
+    ageMode === null || screen === 'start'
+      ? 'lavender'
+      : (activeProject?.paletteId ?? 'lavender');
 
   return (
     <div className="relative min-h-screen w-full">
-      <CosmicBackdrop paletteId={backdropPaletteId} paused={screen !== 'start'} />
+      <CosmicBackdrop
+        paletteId={backdropPaletteId}
+        paused={ageMode !== null && screen !== 'start'}
+      />
       <div className="relative z-10">
-        {screen === 'preview' && activeProject ? (
+        {ageMode === null ? (
+          <AgeGate
+            projectCount={projects.length}
+            onSelectMode={handleSelectAgeMode}
+          />
+        ) : screen === 'preview' && activeProject ? (
           <PreviewWorkspace
             project={activeProject}
             saveState={saveState}
@@ -493,23 +528,39 @@ function StudioApp() {
             }}
           />
         ) : screen === 'editor' && activeProject ? (
-          <EditorLayout
-            project={activeProject}
-            saveState={saveState}
-            onUpdateProject={handleUpdateProject}
-            onBackToProjects={async () => {
-              await flushSave(activeProject);
-              setScreen('start');
-            }}
-            onOpenPreview={async () => {
-              await flushSave(activeProject);
-              handlePreviewProject(activeProject, 'editor');
-            }}
-          />
+          ageMode === 'kid' ? (
+            <KidWizardEditor
+              project={activeProject}
+              saveState={saveState}
+              onUpdateProject={handleUpdateProject}
+              onBackToProjects={async () => {
+                await flushSave(activeProject);
+                setScreen('start');
+              }}
+              onSwitchAgeMode={handleSelectAgeMode}
+            />
+          ) : (
+            <EditorLayout
+              project={activeProject}
+              saveState={saveState}
+              onUpdateProject={handleUpdateProject}
+              onBackToProjects={async () => {
+                await flushSave(activeProject);
+                setScreen('start');
+              }}
+              onOpenPreview={async () => {
+                await flushSave(activeProject);
+                handlePreviewProject(activeProject, 'editor');
+              }}
+              onSwitchAgeMode={handleSelectAgeMode}
+            />
+          )
         ) : (
           <ProjectStart
+            ageMode={ageMode}
             projects={projects}
             loading={loading}
+            onSwitchAgeMode={handleSelectAgeMode}
             onCreateProject={handleCreateProject}
             onOpenProject={handleOpenProject}
             onPreviewProject={(proj) => handlePreviewProject(proj, 'start')}

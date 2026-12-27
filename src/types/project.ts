@@ -57,6 +57,7 @@ export type OccasionId = 'new_year' | 'mothers_day' | 'birthday' | 'teachers_day
 export type MusicTrackId =
   | 'none'
   | 'magical_cover'
+  | 'last_christmas'
   | 'cosmic_drift'
   | 'cosmic_genesis'
   | 'custom'
@@ -67,6 +68,10 @@ export type MusicTrackId =
 export type ConstellationAnimationId = 'rotation' | 'breathe' | 'dust' | 'none';
 
 export type EditorInteractionMode = 'arrange' | 'connect' | 'orbit';
+
+export type AgeMode = 'kid' | 'adult';
+
+export const AGE_MODE_STORAGE_KEY = 'giftlab_age_mode_v1';
 
 export type RecipientPhase =
   | 'sealed'
@@ -119,7 +124,8 @@ export type CardThemeId =
   | 'ny_frost'
   | 'ny_gold'
   | 'ny_pine'
-  | 'ny_snow_paper';
+  | 'ny_snow_paper'
+  | 'ny_aurora';
 
 export interface CardThemeCustomColors {
   surfaceBg?: string;

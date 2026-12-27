@@ -510,7 +510,8 @@ function appendCardThemeBackdropNodes(
     | 'ny_frost'
     | 'ny_gold'
     | 'ny_pine'
-    | 'ny_snow',
+    | 'ny_snow'
+    | 'ny_aurora',
   accentColor: string,
   badgeColor: string,
   borderColor: string,
@@ -597,6 +598,76 @@ function appendCardThemeBackdropNodes(
     snow.style.backgroundImage = `radial-gradient(${accentColor}88 1px, transparent 1px)`;
     snow.style.backgroundSize = '30px 30px';
     container.append(sheen, snow, frame);
+    return;
+  }
+
+  if (pattern === 'ny_aurora') {
+    const sheen = el('div', 'gl-letter-pattern');
+    sheen.style.background = [
+      'radial-gradient(ellipse 96% 52% at 16% 18%, rgba(16,185,129,0.44) 0%, transparent 62%)',
+      'radial-gradient(ellipse 88% 48% at 86% 32%, rgba(34,211,238,0.38) 0%, transparent 60%)',
+      'radial-gradient(ellipse 82% 52% at 52% 62%, rgba(139,92,246,0.34) 0%, transparent 64%)',
+      'radial-gradient(ellipse 90% 42% at 24% 88%, rgba(45,212,191,0.28) 0%, transparent 62%)',
+    ].join(', ');
+    const ribbon = document.createElementNS(ns, 'svg');
+    ribbon.setAttribute('viewBox', '0 0 360 220');
+    ribbon.setAttribute('preserveAspectRatio', 'none');
+    ribbon.setAttribute('class', 'gl-letter-pattern');
+    ribbon.style.opacity = '0.78';
+    const defs = document.createElementNS(ns, 'defs');
+    const makeGrad = (id: string, x1: string, y1: string, x2: string, y2: string, stops: Array<[string, string, string]>) => {
+      const g = document.createElementNS(ns, 'linearGradient');
+      g.setAttribute('id', id);
+      g.setAttribute('x1', x1);
+      g.setAttribute('y1', y1);
+      g.setAttribute('x2', x2);
+      g.setAttribute('y2', y2);
+      for (const [offset, color, opacity] of stops) {
+        const stop = document.createElementNS(ns, 'stop');
+        stop.setAttribute('offset', offset);
+        stop.setAttribute('stop-color', color);
+        stop.setAttribute('stop-opacity', opacity);
+        g.append(stop);
+      }
+      return g;
+    };
+    defs.append(
+      makeGrad(`gl-aur-1-${uid}`, '0%', '100%', '100%', '0%', [
+        ['0%', '#10B981', '0.62'],
+        ['45%', '#22D3EE', '0.46'],
+        ['100%', '#A855F7', '0.56'],
+      ]),
+      makeGrad(`gl-aur-2-${uid}`, '100%', '100%', '0%', '0%', [
+        ['0%', '#2DD4BF', '0.48'],
+        ['50%', '#38BDF8', '0.34'],
+        ['100%', '#C084FC', '0.48'],
+      ]),
+    );
+    const wave1 = document.createElementNS(ns, 'path');
+    wave1.setAttribute('d', 'M-20 44 C55 4, 130 84, 220 34 C290 -4, 332 52, 380 20 L380 96 C318 122, 258 64, 188 106 C108 148, 48 80, -20 116 Z');
+    wave1.setAttribute('fill', `url(#gl-aur-1-${uid})`);
+    const wave2 = document.createElementNS(ns, 'path');
+    wave2.setAttribute('d', 'M-20 128 C68 88, 152 154, 244 102 C302 70, 342 122, 380 94 L380 166 C316 190, 246 138, 172 178 C96 218, 42 162, -20 192 Z');
+    wave2.setAttribute('fill', `url(#gl-aur-2-${uid})`);
+    const wave3 = document.createElementNS(ns, 'path');
+    wave3.setAttribute('d', 'M-20 96 C70 58, 150 118, 240 72 C300 42, 340 86, 380 62');
+    wave3.setAttribute('fill', 'none');
+    wave3.setAttribute('stroke', '#5EEAD4');
+    wave3.setAttribute('stroke-opacity', '0.45');
+    wave3.setAttribute('stroke-width', '2.2');
+    ribbon.append(defs, wave1, wave2, wave3);
+    const stars = el('div', 'gl-letter-pattern');
+    stars.style.opacity = '0.58';
+    stars.style.backgroundImage = `radial-gradient(#F0FDFA 1.2px, transparent 1.2px), radial-gradient(${badgeColor}CC 1px, transparent 1px)`;
+    stars.style.backgroundSize = '40px 40px, 26px 26px';
+    stars.style.backgroundPosition = '10px 8px, 20px 22px';
+    const frame = el('div', 'gl-letter-frame-inner');
+    frame.style.borderColor = `${borderColor}66`;
+    frame.style.boxShadow = 'inset 0 1px 0 rgba(207,250,254,0.28)';
+    const topRim = el('div', 'gl-card-top-rim');
+    topRim.style.background = `linear-gradient(90deg, transparent, ${accentColor} 32%, ${borderColor} 58%, ${badgeColor} 82%, transparent)`;
+    const burst = createStarburstWrap('#F0FDFA', accentColor, 'gl-starburst-stars');
+    container.append(sheen, ribbon, stars, topRim, frame, burst);
     return;
   }
 

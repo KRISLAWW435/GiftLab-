@@ -19,11 +19,11 @@ import {
   EDITOR_SHAPE_TEMPLATES,
   GLOW_COLORS,
   HOLIDAY_BACKDROPS,
-  MUSIC_TRACKS,
   OCCASION_PRESETS,
   applyCompositionPreset,
   applyEditorShapeTemplate,
   applyHolidayShapesForComposition,
+  getMusicTracksForOccasion,
   resolveConstellationAnimation,
   resolveHolidayBackdrop,
   resolveMusicTrackName,
@@ -916,7 +916,7 @@ export function ConstellationSettings({
 
             {/* Built-in + Custom Tracks List */}
             <div className="space-y-1.5">
-              {MUSIC_TRACKS.map((track) => {
+              {getMusicTracksForOccasion(project.occasion, project.musicTrackId).map((track) => {
                 const active = project.musicTrackId === track.id;
                 const playingThis = active && isPlaying;
                 return (

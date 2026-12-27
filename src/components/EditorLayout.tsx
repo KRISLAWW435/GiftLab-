@@ -43,6 +43,7 @@ import {
   MAX_STARS,
   canExportProject,
   isStarComplete,
+  type AgeMode,
   type ConstellationProject,
   type ConstellationStar,
   type EditorInteractionMode,
@@ -74,6 +75,7 @@ interface EditorLayoutProps {
   onUpdateProject: (updater: (prev: ConstellationProject) => ConstellationProject) => void;
   onBackToProjects: () => void;
   onOpenPreview?: () => void;
+  onSwitchAgeMode?: (mode: AgeMode) => void;
 }
 
 export type WorkshopStepId =
@@ -110,6 +112,7 @@ export function EditorLayout({
   saveState,
   onUpdateProject,
   onBackToProjects,
+  onSwitchAgeMode,
 }: EditorLayoutProps) {
   const sceneRef = useRef<Constellation3DHandle | null>(null);
   const jumpNonceRef = useRef(1);
@@ -642,7 +645,9 @@ export function EditorLayout({
   const stepCompleted: Record<WorkshopStepId, boolean> = {
     stars: project.stars.length >= 5 && project.stars.every(isStarComplete),
     constellation:
-      project.connections.length > 0 || project.composition === 'tree',
+      project.connections.length > 0 ||
+      project.composition === 'tree' ||
+      project.composition === 'snowflake',
     card: hasTitle && hasFinalMessage,
     preview: readyToExport,
   };
@@ -766,6 +771,19 @@ export function EditorLayout({
                 <Undo2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden xl:inline">Отменить</span>
               </button>
+
+              {onSwitchAgeMode && (
+                <button
+                  type="button"
+                  data-testid="switch-to-kid-mode"
+                  onClick={() => onSwitchAgeMode('kid')}
+                  title="Перейти в простой пошаговый режим (7–12 лет)"
+                  className="gl-btn-secondary !min-h-[32px] !px-2.5 !py-1 text-xs text-gl-text whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                  <span className="hidden md:inline">7–12 лет</span>
+                </button>
+              )}
 
               <button
                 type="button"
