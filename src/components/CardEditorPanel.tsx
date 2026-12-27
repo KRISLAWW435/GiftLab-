@@ -4,7 +4,9 @@ import {
   AlignLeft,
   AlignRight,
   CopyCheck,
+  Crown,
   Frame,
+  Heart,
   Image as ImageIcon,
   ImagePlus,
   LayoutTemplate,
@@ -13,7 +15,10 @@ import {
   Minimize,
   Move,
   RotateCcw,
+  Snowflake,
   Sparkles,
+  Star,
+  TreePine,
   Type,
 } from 'lucide-react';
 import { BUILTIN_ILLUSTRATIONS, BuiltinIllustration } from '../assets/illustrations';
@@ -28,6 +33,7 @@ import {
   ENVELOPE_MIN_SCALE,
   ENVELOPE_OFFSET_MAX,
   ENVELOPE_OFFSET_MIN,
+  ENVELOPE_SEAL_SYMBOLS,
   ENVELOPE_TEXT_OFFSET_MAX,
   ENVELOPE_TEXT_OFFSET_MIN,
   GLOW_COLORS,
@@ -35,6 +41,7 @@ import {
   MESSAGE_FONTS,
   MESSAGE_FONT_CATEGORIES,
   SEAL_COLOR_SWATCHES,
+  resolveEnvelopeSealSymbol,
   buildProjectCardDevicePatch,
   buildProjectFinalTextDevicePatch,
   buildStarIllustrationDevicePatch,
@@ -614,10 +621,10 @@ export function CardEditorPanel({
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-2 border-t border-white/10">
+            <div className="space-y-2 pt-2 border-t border-white/10">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-gl-text-secondary">
-                  Печать и звёздочка
+                  Печать на конверте
                 </span>
                 {project.envelopeSettings?.sealColor && (
                   <button
@@ -629,7 +636,44 @@ export function CardEditorPanel({
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
+                {ENVELOPE_SEAL_SYMBOLS.map((sym) => {
+                  const activeSymbol = resolveEnvelopeSealSymbol(
+                    project.envelopeSettings?.sealSymbol,
+                  );
+                  const isActive = activeSymbol === sym.id;
+                  const SealIcon =
+                    sym.id === 'snowflake'
+                      ? Snowflake
+                      : sym.id === 'tree'
+                        ? TreePine
+                        : sym.id === 'heart'
+                          ? Heart
+                          : sym.id === 'sparkle'
+                            ? Sparkles
+                            : sym.id === 'crown'
+                              ? Crown
+                              : Star;
+                  return (
+                    <button
+                      key={sym.id}
+                      type="button"
+                      data-testid={`seal-symbol-${sym.id}`}
+                      data-selected={isActive}
+                      onClick={() => updateEnvelopeSettings({ sealSymbol: sym.id })}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-all cursor-pointer ${
+                        isActive
+                          ? 'border-gl-accent-light bg-gl-accent/20 text-white shadow-[0_0_12px_rgba(168,85,247,0.3)]'
+                          : 'border-white/12 bg-white/[0.04] text-gl-text-secondary hover:border-white/25 hover:text-white'
+                      }`}
+                    >
+                      <SealIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{sym.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 {SEAL_COLOR_SWATCHES.map((sw) => {
                   const active =
                     (project.envelopeSettings?.sealColor ?? '').toUpperCase() ===

@@ -185,7 +185,7 @@ export function FinalLetterCard({
   const activeDevice: DeviceLayoutKey =
     deviceMode ?? (isPortrait || isCompactLandscape ? 'phone' : 'desktop');
 
-  const cardTheme = resolveCardTheme(project.cardTheme);
+  const cardTheme = resolveCardTheme(project);
   const cardColors = resolveCardColors(project);
   const globalGlow = GLOW_COLORS[project.globalGlowColor];
   const isMinimalist = cardTheme.id === 'minimalist';

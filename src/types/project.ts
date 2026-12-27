@@ -1,12 +1,32 @@
 export type CosmicPaletteId = 'lavender' | 'aurora' | 'galaxy' | 'dawn';
 
+export type HolidayBackdropId =
+  | 'none'
+  | 'aurora_ribbons'
+  | 'snowfall'
+  | 'blizzard'
+  | 'bokeh';
+
 export type GlowColorId = 'gold' | 'blue' | 'lilac' | 'pink' | 'turquoise';
 
 export type BuiltinIllustrationId = 'heart' | 'flower' | 'moon' | 'comet' | 'planet';
 
-export type StarShapeId = 'star' | 'heart' | 'flower' | 'moon' | 'comet' | 'planet' | 'spark';
+export type StarShapeId =
+  | 'star'
+  | 'heart'
+  | 'flower'
+  | 'moon'
+  | 'comet'
+  | 'planet'
+  | 'spark'
+  | 'snowflake'
+  | 'ornament'
+  | 'gift'
+  | 'bell'
+  | 'lantern'
+  | 'candy';
 
-export type CompositionPresetId = 'free' | 'heart' | 'flower';
+export type CompositionPresetId = 'free' | 'heart' | 'flower' | 'tree' | 'snowflake';
 
 export type OccasionId = 'new_year' | 'mothers_day' | 'birthday' | 'teachers_day' | 'custom';
 
@@ -71,7 +91,11 @@ export type CardThemeId =
   | 'cosmic_card'
   | 'floral'
   | 'magical'
-  | 'minimalist';
+  | 'minimalist'
+  | 'ny_frost'
+  | 'ny_gold'
+  | 'ny_pine'
+  | 'ny_snow_paper';
 
 export interface CardThemeCustomColors {
   surfaceBg?: string;
@@ -175,6 +199,14 @@ export interface DeviceCardLayout {
   customHeightPx?: number;
 }
 
+export type EnvelopeSealSymbol =
+  | 'star'
+  | 'snowflake'
+  | 'tree'
+  | 'heart'
+  | 'sparkle'
+  | 'crown';
+
 export interface EnvelopeSettings {
   kickerText?: string;
   headlineText?: string;
@@ -182,6 +214,7 @@ export interface EnvelopeSettings {
   ctaText?: string;
   envelopeColor?: string;
   sealColor?: string;
+  sealSymbol?: EnvelopeSealSymbol;
   /** Legacy shared scale multiplier */
   scale?: number;
   /** Envelope visual scale multiplier for phone viewport (0.55..1.35) */
@@ -270,6 +303,7 @@ export interface ConstellationProject {
   occasion: OccasionId;
   occasionLabel: string;
   paletteId: CosmicPaletteId;
+  holidayBackdrop?: HolidayBackdropId;
   globalGlowColor: GlowColorId;
   composition?: CompositionPresetId;
   cardTheme?: CardThemeId;

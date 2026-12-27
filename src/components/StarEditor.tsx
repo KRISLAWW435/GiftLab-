@@ -326,8 +326,11 @@ export function StarEditor({
         {openBasics && (
           <div className="border-t border-white/10 p-3.5 space-y-3.5">
             <div className="space-y-2">
-              <span className="gl-label block">Форма звезды</span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="gl-label block">Выбери фигурку звезды</span>
+                <span className="text-[11px] text-amber-200/80">13 форм</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
                 {ORDERED_SHAPE_IDS.map((shapeId, idx) => {
                   const meta = SHAPE_DISPLAY_META[shapeId];
                   const active = currentShape === shapeId;
@@ -340,10 +343,10 @@ export function StarEditor({
                       data-selected={active}
                       data-testid={`shape-card-${shapeId}`}
                       onClick={() => onChange({ shape: shapeId })}
-                      className={`gl-choice relative rounded-xl p-2.5 transition-all ${
+                      className={`gl-choice relative rounded-xl p-2 transition-all ${
                         isLastOdd
-                          ? 'col-span-2 min-h-[56px] flex flex-row items-center justify-center gap-2.5'
-                          : 'min-h-[72px] flex flex-col items-center justify-center gap-1.5'
+                          ? 'col-span-3 min-h-[48px] flex flex-row items-center justify-center gap-2'
+                          : 'min-h-[68px] flex flex-col items-center justify-center gap-1'
                       }`}
                     >
                       {active && (

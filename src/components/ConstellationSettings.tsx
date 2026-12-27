@@ -16,11 +16,16 @@ import {
   COMPOSITION_PRESETS,
   CONSTELLATION_ANIMATIONS,
   COSMIC_PALETTES,
+  EDITOR_SHAPE_TEMPLATES,
   GLOW_COLORS,
+  HOLIDAY_BACKDROPS,
   MUSIC_TRACKS,
   OCCASION_PRESETS,
   applyCompositionPreset,
+  applyEditorShapeTemplate,
+  applyHolidayShapesForComposition,
   resolveConstellationAnimation,
+  resolveHolidayBackdrop,
   resolveMusicTrackName,
 } from '../scene/paletteConfig';
 import { saveAudioBlob } from '../services/database';
@@ -49,6 +54,7 @@ interface ConstellationSettingsProps {
   onSelectConnection?: (connectionId: string | null) => void;
   onDeleteConnection?: (connectionId: string) => void;
   onToggleReducedMotion?: () => void;
+  onPreviewShapeReveal?: () => void;
 }
 
 export function ConstellationSettings({
@@ -60,10 +66,12 @@ export function ConstellationSettings({
   onSelectConnection,
   onDeleteConnection,
   onToggleReducedMotion,
+  onPreviewShapeReveal,
 }: ConstellationSettingsProps) {
   const [cardAdvancedOpen, setCardAdvancedOpen] = useState(false);
   const [atmosphereAdvancedOpen, setAtmosphereAdvancedOpen] = useState(false);
   const [finalStyleOpen, setFinalStyleOpen] = useState(false);
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
 
   // Music audition player state
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -257,12 +265,19 @@ export function ConstellationSettings({
   };
 
   const handleApplyComposition = (presetId: CompositionPresetId) => {
+    setActiveTemplateId(null);
     const composed = applyCompositionPreset(project.stars, presetId);
     onChange({
       composition: presetId,
       stars: composed.stars,
       connections: composed.connections,
     });
+  };
+
+  const handleApplyTemplate = (templateId: string, growStars = false) => {
+    setActiveTemplateId(templateId);
+    const patch = applyEditorShapeTemplate(project, templateId, growStars);
+    onChange(patch);
   };
 
   const starTitleById = new Map(
@@ -295,9 +310,82 @@ export function ConstellationSettings({
             </p>
           </div>
 
+          {/* Ready-made Editor Shape Templates */}
+          <div className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="gl-label">Готовые заготовки созвездий</span>
+              <span className="text-[10px] text-gl-text-muted">тексты сохранятся</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {EDITOR_SHAPE_TEMPLATES.map((tpl) => {
+                const isSelected =
+                  activeTemplateId === tpl.id ||
+                  (!activeTemplateId &&
+                    (project.composition ?? 'free') === tpl.composition &&
+                    project.paletteId === tpl.paletteId);
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    data-testid={`editor-shape-template-${tpl.id}`}
+                    data-selected={isSelected}
+                    onClick={() => handleApplyTemplate(tpl.id, false)}
+                    className="gl-choice p-2.5 flex items-start gap-2.5 text-left min-h-[58px]"
+                  >
+                    <CompositionPresetPreview
+                      preset={tpl.composition}
+                      color={tpl.accentHex}
+                      className="w-9 h-9 shrink-0 mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: tpl.accentHex }}
+                        />
+                        <span className="text-xs font-semibold text-gl-text leading-tight truncate">
+                          {tpl.name}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-gl-text-muted leading-snug line-clamp-2">
+                        {tpl.hint}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {(() => {
+              const currentComp = project.composition ?? 'free';
+              const matchingTpl =
+                EDITOR_SHAPE_TEMPLATES.find((t) => t.id === activeTemplateId) ??
+                EDITOR_SHAPE_TEMPLATES.find((t) => t.composition === currentComp);
+              if (
+                !matchingTpl ||
+                !matchingTpl.recommendedStars ||
+                project.stars.length >= matchingTpl.recommendedStars
+              ) {
+                return null;
+              }
+              return (
+                <button
+                  type="button"
+                  data-testid="grow-template-stars-btn"
+                  onClick={() => handleApplyTemplate(matchingTpl.id, true)}
+                  className="gl-btn-secondary w-full !min-h-[38px] text-xs font-medium"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span>
+                    Сделать форму пышнее (добавить до {matchingTpl.recommendedStars} звёзд)
+                  </span>
+                </button>
+              );
+            })()}
+          </div>
+
           {/* Constellation Composition Presets */}
-          <div className="space-y-2">
-            <span className="gl-label block">Готовая форма</span>
+          <div className="space-y-2.5 pt-2 border-t border-white/10">
+            <span className="gl-label block">Только перестроить форму</span>
             <div className="grid grid-cols-3 gap-2">
               {COMPOSITION_PRESETS.map((preset) => {
                 const active = (project.composition ?? 'free') === preset.id;
@@ -305,6 +393,7 @@ export function ConstellationSettings({
                   <button
                     key={preset.id}
                     type="button"
+                    data-testid={`composition-preset-${preset.id}`}
                     data-selected={active}
                     title={preset.description}
                     onClick={() => handleApplyComposition(preset.id)}
@@ -322,6 +411,55 @@ export function ConstellationSettings({
                 );
               })}
             </div>
+
+            {(() => {
+              const activePreset = COMPOSITION_PRESETS.find(
+                (p) => p.id === (project.composition ?? 'free'),
+              );
+              const isHoliday =
+                project.composition === 'tree' || project.composition === 'snowflake';
+              return (
+                <div className="space-y-2 pt-1">
+                  {activePreset && (
+                    <p className="text-xs text-gl-text-secondary leading-snug">
+                      Анимация: {activePreset.revealHint}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col gap-2">
+                    {onPreviewShapeReveal && (
+                      <button
+                        type="button"
+                        data-testid="preview-shape-reveal-btn"
+                        onClick={onPreviewShapeReveal}
+                        className="gl-btn-primary w-full !min-h-[42px] text-xs font-semibold"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>Посмотреть магию появления</span>
+                      </button>
+                    )}
+
+                    {isHoliday && (
+                      <button
+                        type="button"
+                        data-testid="dress-holiday-shapes-btn"
+                        onClick={() => {
+                          const nextStars = applyHolidayShapesForComposition(
+                            project.stars,
+                            project.composition ?? 'tree',
+                          );
+                          onChange({ stars: nextStars });
+                        }}
+                        className="gl-btn-secondary w-full !min-h-[38px] text-xs font-medium"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        <span>Украсить новогодними фигурками</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Custom Star Connections & Connection List */}
@@ -334,7 +472,9 @@ export function ConstellationSettings({
 
             {project.connections.length === 0 ? (
               <p className="rounded-xl border border-dashed border-white/12 bg-white/[0.02] px-3 py-2.5 text-xs text-gl-text-muted leading-relaxed">
-                Линий пока нет. Выбери готовую форму выше или включи «Связи» на панели внизу сцены и нажми на две звезды.
+                {project.composition === 'tree'
+                  ? 'Для ёлки линии отключены специально — её форму рисует золотая спираль звёзд. При желании линии можно добавить вручную.'
+                  : 'Линий пока нет. Выбери готовую форму выше или включи «Связи» на панели внизу сцены и нажми на две звезды.'}
               </p>
             ) : (
               <div className="max-h-40 overflow-y-auto space-y-1.5 pr-0.5">
@@ -568,6 +708,89 @@ export function ConstellationSettings({
               Выбери фон неба, цвет сияния звёзд и мелодию для открытки
             </p>
           </div>
+
+          {/* Special animated backdrops exclusively for the New Year theme */}
+          {project.occasion === 'new_year' && (
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="gl-label">Новогодние фоны</span>
+                <span className="text-[10px] text-gl-text-muted">живая анимация</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {HOLIDAY_BACKDROPS.map((bg) => {
+                  const active = resolveHolidayBackdrop(project) === bg.id;
+                  return (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      data-testid={`holiday-backdrop-${bg.id}`}
+                      data-selected={active}
+                      onClick={() => onChange({ holidayBackdrop: bg.id })}
+                      className={`gl-choice p-2 text-left ${
+                        bg.id === 'none' ? 'col-span-2 flex items-center gap-2.5' : ''
+                      }`}
+                    >
+                      <div
+                        className={`${
+                          bg.id === 'none' ? 'h-7 w-12 shrink-0' : 'h-9 w-full mb-1.5'
+                        } rounded-lg border border-white/15 relative overflow-hidden`}
+                        style={{ background: bg.cssGradient }}
+                      >
+                        {bg.id === 'aurora_ribbons' && (
+                          <div
+                            className="absolute inset-0 opacity-85"
+                            style={{
+                              background:
+                                'linear-gradient(125deg, transparent 15%, rgba(16,185,129,0.55) 38%, rgba(34,211,238,0.55) 54%, rgba(168,85,247,0.35) 72%, transparent 90%)',
+                            }}
+                          />
+                        )}
+                        {bg.id === 'snowfall' && (
+                          <div
+                            className="absolute inset-0"
+                            style={{
+                              backgroundImage:
+                                'radial-gradient(circle at 20% 30%, #fff 1.5px, transparent 2px), radial-gradient(circle at 52% 24%, #e0f2fe 2px, transparent 2.5px), radial-gradient(circle at 80% 42%, #fff 1.4px, transparent 2px), radial-gradient(circle at 35% 70%, #bae6fd 2px, transparent 2.5px), radial-gradient(circle at 68% 76%, #fff 1.5px, transparent 2px)',
+                            }}
+                          />
+                        )}
+                        {bg.id === 'blizzard' && (
+                          <div
+                            className="absolute inset-0"
+                            style={{
+                              background:
+                                'linear-gradient(145deg, rgba(224,242,254,0.34) 0%, transparent 45%, rgba(103,232,249,0.3) 100%)',
+                              backgroundImage:
+                                'radial-gradient(circle at 18% 22%, rgba(255,255,255,0.85) 1.5px, transparent 2.5px), radial-gradient(circle at 62% 38%, rgba(207,250,254,0.85) 1.8px, transparent 3px), radial-gradient(circle at 44% 66%, rgba(255,255,255,0.85) 1.4px, transparent 2.2px), linear-gradient(145deg, rgba(224,242,254,0.28) 0%, transparent 48%, rgba(103,232,249,0.25) 100%)',
+                            }}
+                          />
+                        )}
+                        {bg.id === 'bokeh' && (
+                          <div
+                            className="absolute inset-0"
+                            style={{
+                              backgroundImage:
+                                'radial-gradient(circle at 24% 48%, rgba(253,224,71,0.58) 0%, transparent 24%), radial-gradient(circle at 66% 36%, rgba(251,191,36,0.52) 0%, transparent 26%), radial-gradient(circle at 78% 72%, rgba(254,215,170,0.45) 0%, transparent 20%)',
+                            }}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-gl-text leading-snug">
+                          {bg.name}
+                        </div>
+                        {bg.id === 'none' && (
+                          <div className="text-[10px] text-gl-text-muted leading-tight">
+                            {bg.description}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* 4 Cosmic Gradient Backgrounds */}
           <div className="space-y-2">

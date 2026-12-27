@@ -4,6 +4,7 @@ import {
   type ConstellationSceneState,
 } from '../scene/ConstellationEngine';
 import type {
+  CompositionPresetId,
   ConstellationAnimationId,
   ConstellationStar,
   CosmicPaletteId,
@@ -12,6 +13,8 @@ import type {
   EditorInteractionMode,
   EnvelopeSettings,
   GlowColorId,
+  HolidayBackdropId,
+  OccasionId,
   RecipientPhase,
   StarConnection,
   StarPosition3D,
@@ -28,10 +31,13 @@ export interface Constellation3DHandle {
   triggerStarBirth: (starId: string) => void;
   playFinalReveal: () => void;
   skipFinalReveal: () => void;
+  playShapeReveal: () => void;
 }
 
 interface Constellation3DProps {
   paletteId: CosmicPaletteId;
+  holidayBackdrop?: HolidayBackdropId;
+  occasion?: OccasionId;
   globalGlowColor: GlowColorId;
   stars: ConstellationStar[];
   connections?: StarConnection[];
@@ -49,6 +55,7 @@ interface Constellation3DProps {
   constellationLayout?: DeviceConstellationLayout;
   envelopeSettings?: EnvelopeSettings;
   constellationAnimation?: ConstellationAnimationId;
+  composition?: CompositionPresetId;
   force2DFallback?: boolean;
   playIntroOnMount?: boolean;
   startSealed?: boolean;
@@ -69,6 +76,8 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
   function Constellation3D(
     {
       paletteId,
+      holidayBackdrop,
+      occasion,
       globalGlowColor,
       stars,
       connections,
@@ -86,6 +95,7 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
       constellationLayout,
       envelopeSettings,
       constellationAnimation = 'rotation',
+      composition,
       force2DFallback = false,
       playIntroOnMount = false,
       startSealed = false,
@@ -136,6 +146,8 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
 
     const sceneState: ConstellationSceneState = {
       paletteId,
+      holidayBackdrop,
+      occasion,
       globalGlowColor,
       stars,
       connections,
@@ -153,6 +165,7 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
       constellationLayout,
       envelopeSettings,
       constellationAnimation,
+      composition,
     };
 
     const initialStateRef = useRef(sceneState);
@@ -170,6 +183,7 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
         triggerStarBirth: (starId: string) => engineRef.current?.triggerStarBirth(starId),
         playFinalReveal: () => engineRef.current?.playFinalReveal(),
         skipFinalReveal: () => engineRef.current?.skipFinalReveal(),
+        playShapeReveal: () => engineRef.current?.playShapeReveal(),
       }),
       [],
     );
@@ -217,6 +231,8 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
       return (
         <Constellation2DFallback
           paletteId={paletteId}
+          holidayBackdrop={holidayBackdrop}
+          occasion={occasion}
           globalGlowColor={globalGlowColor}
           stars={stars}
           connections={connections}
@@ -231,6 +247,7 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
           reducedMotion={reducedMotion}
           constellationLayout={constellationLayout}
           constellationAnimation={constellationAnimation}
+          composition={composition}
           onSelectStar={onSelectStar}
           onSelectConnection={onSelectConnection}
           onMoveStar={onMoveStar}

@@ -36,13 +36,16 @@ import type {
   CardDecorMotif,
   CardThemeCustomColors,
   CardThemeId,
+  CompositionPresetId,
   ConstellationAnimationId,
   ConstellationStar,
   CosmicPaletteId,
   DeviceLayoutKey,
   EnvelopeSettings,
   GlowColorId,
+  HolidayBackdropId,
   MessageTextAlign,
+  OccasionId,
   ProjectDeviceLayouts,
   RecipientPhase,
   StarConnection,
@@ -59,10 +62,13 @@ interface StandalonePayload {
   title: string;
   recipientName: string;
   senderName?: string;
+  occasion?: OccasionId;
   occasionLabel: string;
   paletteId: CosmicPaletteId;
+  holidayBackdrop?: HolidayBackdropId;
   globalGlowColor: GlowColorId;
   constellationAnimation?: ConstellationAnimationId;
+  composition?: CompositionPresetId;
   cardTheme?: CardThemeId;
   cardColors?: CardThemeCustomColors;
   envelopeSettings?: EnvelopeSettings;
@@ -493,7 +499,16 @@ function createStarburstWrap(
 
 function appendCardThemeBackdropNodes(
   container: HTMLElement,
-  pattern: 'paper' | 'stars' | 'botanical' | 'aurora' | 'minimal',
+  pattern:
+    | 'paper'
+    | 'stars'
+    | 'botanical'
+    | 'aurora'
+    | 'minimal'
+    | 'ny_frost'
+    | 'ny_gold'
+    | 'ny_pine'
+    | 'ny_snow',
   accentColor: string,
   badgeColor: string,
   borderColor: string,
@@ -502,6 +517,86 @@ function appendCardThemeBackdropNodes(
 ): void {
   const ns = 'http://www.w3.org/2000/svg';
   const uid = String(++decorUidSeq);
+
+  if (pattern === 'ny_frost') {
+    const sheen = el('div', 'gl-letter-pattern');
+    sheen.style.background = [
+      `radial-gradient(ellipse 80% 60% at 15% 10%, ${accentColor}30 0%, transparent 62%)`,
+      `radial-gradient(ellipse 74% 58% at 88% 90%, ${badgeColor}24 0%, transparent 64%)`,
+      'linear-gradient(155deg, rgba(224,242,254,0.12) 0%, rgba(12,35,64,0.08) 48%, rgba(6,16,32,0.28) 100%)',
+    ].join(', ');
+    const frame = el('div', 'gl-letter-frame-inner');
+    frame.style.borderColor = `${accentColor}66`;
+    frame.style.boxShadow = 'inset 0 1px 0 rgba(255,255,255,0.28)';
+    const topRim = el('div', 'gl-card-top-rim');
+    topRim.style.background = `linear-gradient(90deg, transparent, rgba(255,255,255,0.92) 35%, ${accentColor} 65%, transparent)`;
+    const snow = el('div', 'gl-letter-pattern');
+    snow.style.opacity = '0.42';
+    snow.style.backgroundImage = `radial-gradient(${accentColor}AA 1.2px, transparent 1.2px), radial-gradient(#FFFFFF88 0.9px, transparent 0.9px)`;
+    snow.style.backgroundSize = '38px 38px, 24px 24px';
+    snow.style.backgroundPosition = '0 0, 14px 19px';
+    const burst = createStarburstWrap('#F0F9FF', accentColor, 'gl-starburst-stars');
+    container.append(sheen, snow, topRim, frame, burst);
+    return;
+  }
+
+  if (pattern === 'ny_gold') {
+    const sheen = el('div', 'gl-letter-pattern');
+    sheen.style.background = [
+      `radial-gradient(ellipse 84% 62% at 82% 16%, ${accentColor}2D 0%, transparent 62%)`,
+      `radial-gradient(ellipse 70% 54% at 14% 88%, ${badgeColor}24 0%, transparent 64%)`,
+      'linear-gradient(160deg, rgba(255,248,220,0.08) 0%, rgba(0,0,0,0) 45%, rgba(16,4,8,0.28) 100%)',
+    ].join(', ');
+    const outerFrame = el('div', 'gl-letter-frame-inner');
+    outerFrame.style.borderColor = `${accentColor}75`;
+    const innerFrame = el('div', 'gl-letter-frame-inner');
+    innerFrame.style.inset = '15px';
+    innerFrame.style.borderRadius = '13px';
+    innerFrame.style.borderColor = `${badgeColor}42`;
+    const topRim = el('div', 'gl-card-top-rim');
+    topRim.style.background = `linear-gradient(90deg, transparent, ${badgeColor} 50%, transparent)`;
+    const burst = createStarburstWrap('#FFFBEB', accentColor, 'gl-starburst-stars');
+    container.append(sheen, topRim, outerFrame, innerFrame, burst);
+    return;
+  }
+
+  if (pattern === 'ny_pine') {
+    const sheen = el('div', 'gl-letter-pattern');
+    sheen.style.background = [
+      `radial-gradient(ellipse 82% 58% at 18% 12%, ${badgeColor}22 0%, transparent 60%)`,
+      `radial-gradient(ellipse 76% 56% at 85% 88%, ${accentColor}28 0%, transparent 62%)`,
+      'linear-gradient(165deg, rgba(255,255,255,0.08) 0%, transparent 45%, rgba(4,16,12,0.3) 100%)',
+    ].join(', ');
+    const lights = el('div', 'gl-letter-pattern');
+    lights.style.opacity = '0.38';
+    lights.style.backgroundImage = `radial-gradient(${badgeColor}AA 1.2px, transparent 1.2px), radial-gradient(${accentColor}99 0.9px, transparent 0.9px)`;
+    lights.style.backgroundSize = '42px 42px, 28px 28px';
+    lights.style.backgroundPosition = '8px 6px, 22px 20px';
+    const frame = el('div', 'gl-letter-frame-inner');
+    frame.style.borderColor = `${accentColor}5C`;
+    const topRim = el('div', 'gl-card-top-rim');
+    topRim.style.background = `linear-gradient(90deg, transparent, ${accentColor} 40%, ${badgeColor} 65%, transparent)`;
+    const burst = createStarburstWrap('#FEF3C7', accentColor, 'gl-starburst-stars');
+    container.append(sheen, lights, topRim, frame, burst);
+    return;
+  }
+
+  if (pattern === 'ny_snow') {
+    const sheen = el('div', 'gl-letter-pattern');
+    sheen.style.background = [
+      `radial-gradient(circle at 12% 10%, ${accentColor}22, transparent 42%)`,
+      `radial-gradient(circle at 88% 92%, ${badgeColor}22, transparent 44%)`,
+    ].join(', ');
+    const frame = el('div', 'gl-letter-frame-inner');
+    frame.style.borderStyle = 'dashed';
+    frame.style.borderColor = `${accentColor}66`;
+    const snow = el('div', 'gl-letter-pattern');
+    snow.style.opacity = '0.28';
+    snow.style.backgroundImage = `radial-gradient(${accentColor}88 1px, transparent 1px)`;
+    snow.style.backgroundSize = '30px 30px';
+    container.append(sheen, snow, frame);
+    return;
+  }
 
   if (pattern === 'paper') {
     const tex = el('div', 'gl-letter-pattern');
@@ -760,9 +855,11 @@ function bootGiftLabRecipient(): void {
 
   const palette = COSMIC_PALETTES[payload.paletteId] ?? COSMIC_PALETTES.lavender;
   const globalGlow = GLOW_COLORS[payload.globalGlowColor] ?? GLOW_COLORS.gold;
-  const cardTheme = resolveCardTheme(payload.cardTheme);
+  const cardTheme = resolveCardTheme(payload);
   const cardColors = resolveCardColors(payload);
-  const hasExplicitCardTheme = Boolean(payload.cardTheme || payload.cardColors);
+  const hasExplicitCardTheme = Boolean(
+    payload.cardTheme || payload.cardColors || payload.occasion === 'new_year',
+  );
   const isMinimalistTheme = cardTheme.id === 'minimalist';
   const sansFontMeta = resolveMessageFont('manrope');
   const normalizedStars: StandaloneStar[] = payload.stars.map((s) => ({
@@ -850,6 +947,45 @@ function bootGiftLabRecipient(): void {
   const sealed2DSeal = el('div', 'gl-2d-seal');
   sealed2DSeal.style.background = `radial-gradient(circle, #FFFFFF 8%, ${sealCoreHex} 58%, ${sealHex} 100%)`;
   sealed2DSeal.style.boxShadow = `0 0 28px ${sealHex}`;
+  sealed2DSeal.style.display = 'flex';
+  sealed2DSeal.style.alignItems = 'center';
+  sealed2DSeal.style.justifyContent = 'center';
+  {
+    const sealSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    sealSvg.setAttribute('viewBox', '0 0 24 24');
+    sealSvg.setAttribute('width', '24');
+    sealSvg.setAttribute('height', '24');
+    sealSvg.setAttribute('fill', 'none');
+    sealSvg.setAttribute('stroke', '#1E143B');
+    sealSvg.setAttribute('stroke-width', '2');
+    sealSvg.setAttribute('stroke-linecap', 'round');
+    sealSvg.setAttribute('stroke-linejoin', 'round');
+    const symPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    if (resolvedEnvelope.sealSymbol === 'snowflake') {
+      symPath.setAttribute(
+        'd',
+        'M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1M12 5l2-2M12 5l-2-2M12 19l2 2M12 19l-2 2M5 12l-2-2M5 12l-2 2M19 12l2-2M19 12l2 2',
+      );
+    } else if (resolvedEnvelope.sealSymbol === 'tree') {
+      symPath.setAttribute('d', 'M12 3l4.5 6h-2.5l4 5h-3l4.5 5H4.5L9 14H6l4-5H7.5L12 3zM12 19v3');
+    } else if (resolvedEnvelope.sealSymbol === 'heart') {
+      symPath.setAttribute(
+        'd',
+        'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z',
+      );
+    } else if (resolvedEnvelope.sealSymbol === 'sparkle') {
+      symPath.setAttribute('d', 'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z');
+    } else if (resolvedEnvelope.sealSymbol === 'crown') {
+      symPath.setAttribute('d', 'M3 18h18l1-11-5.5 4L12 5l-4.5 6L2 7l1 11z');
+    } else {
+      symPath.setAttribute(
+        'd',
+        'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3 1.2-6.8-5-4.9 6.9-1L12 2z',
+      );
+    }
+    sealSvg.appendChild(symPath);
+    sealed2DSeal.appendChild(sealSvg);
+  }
   sealed2DBox.append(flapSvg, sealed2DSeal);
   sealed2DOverlay.append(sealed2DGlow, sealed2DBox);
   stage.appendChild(sealed2DOverlay);
@@ -1819,6 +1955,8 @@ function bootGiftLabRecipient(): void {
 
     engine?.updateState({
       paletteId: payload.paletteId,
+      holidayBackdrop: payload.holidayBackdrop,
+      occasion: payload.occasion,
       globalGlowColor: payload.globalGlowColor,
       envelopeSettings: payload.envelopeSettings,
       stars: normalizedStars,
@@ -1834,6 +1972,7 @@ function bootGiftLabRecipient(): void {
       deviceMode: activeDevice,
       constellationLayout: resolveEffectiveConstellationLayout(payload, activeDevice),
       constellationAnimation: payload.constellationAnimation ?? 'rotation',
+      composition: payload.composition ?? 'free',
       lowPerformance: window.innerWidth < 768,
       reducedMotion,
     });
@@ -2396,6 +2535,8 @@ function bootGiftLabRecipient(): void {
     canvasHost,
     {
       paletteId: payload.paletteId,
+      holidayBackdrop: payload.holidayBackdrop,
+      occasion: payload.occasion,
       globalGlowColor: payload.globalGlowColor,
       envelopeSettings: payload.envelopeSettings,
       stars: normalizedStars,
@@ -2409,6 +2550,7 @@ function bootGiftLabRecipient(): void {
       deviceMode: getActiveDevice(),
       constellationLayout: resolveEffectiveConstellationLayout(payload, getActiveDevice()),
       constellationAnimation: payload.constellationAnimation ?? 'rotation',
+      composition: payload.composition ?? 'free',
       lowPerformance: window.innerWidth < 768,
       reducedMotion,
     },

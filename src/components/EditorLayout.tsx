@@ -29,6 +29,8 @@ import type {
 } from '../preview/previewProtocol';
 import {
   computeNextStarSpawnPosition,
+  findTreeCrownStarId,
+  layoutStarsOnTreeSpiral,
   makeConnectionId,
 } from '../scene/paletteConfig';
 import {
@@ -84,11 +86,18 @@ interface WorkshopStepMeta {
 }
 
 const WORKSHOP_STEPS: WorkshopStepMeta[] = [
-  { id: 'stars', num: 1, label: 'Мои звёзды', icon: Star },
-  { id: 'constellation', num: 2, label: 'Созвездие и атмосфера', icon: Sparkles },
+  { id: 'stars', num: 1, label: 'Пожелания', icon: Star },
+  { id: 'constellation', num: 2, label: 'Форма и магия', icon: Sparkles },
   { id: 'card', num: 3, label: 'Открытка', icon: Mail },
-  { id: 'preview', num: 4, label: 'Предпросмотр', icon: Eye },
+  { id: 'preview', num: 4, label: 'Готово!', icon: Eye },
 ];
+
+const STEP_KID_GUIDANCE: Record<WorkshopStepId, string> = {
+  stars: 'Шаг 1 из 4: напиши короткие пожелания для каждой звезды или выбери готовую подсказку.',
+  constellation: 'Шаг 2 из 4: выбери форму (например, Ёлку или Снежинку) и посмотри магию появления.',
+  card: 'Шаг 3 из 4: выбери стиль открытки и подпиши, от кого этот подарок.',
+  preview: 'Шаг 4 из 4: проверь подарок глазами получателя и скачай архив!',
+};
 
 export function EditorLayout({
   project,
@@ -125,9 +134,7 @@ export function EditorLayout({
     isDepthDrag: boolean;
   } | null>(null);
 
-  const [cardDevice, setCardDevice] = useState<PreviewDeviceId>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'phone' : 'desktop',
-  );
+  const [cardDevice, setCardDevice] = useState<PreviewDeviceId>('phone');
   const [requestedStarSection, setRequestedStarSection] = useState<{
     key: number;
     section: StarEditorSection;
@@ -250,6 +257,7 @@ export function EditorLayout({
       }
     }
     if (nextStep === 'card' && activeStep !== 'card') {
+      setCardDevice('phone');
       jumpNonceRef.current += 1;
       setCardJumpTo({
         nonce: jumpNonceRef.current,
@@ -443,7 +451,25 @@ export function EditorLayout({
   const handleAddStar = () => {
     if (project.stars.length >= MAX_STARS) return;
     const idx = project.stars.length;
+    const isTree = project.composition === 'tree';
     const position = computeNextStarSpawnPosition(project.stars, idx);
+
+    const holidayShapes: ConstellationStar['shape'][] = [
+      'snowflake',
+      'ornament',
+      'gift',
+      'bell',
+      'lantern',
+      'candy',
+    ];
+    const holidayGlows: ConstellationStar['glowColor'][] = [
+      'turquoise',
+      'pink',
+      'gold',
+      'blue',
+      'lilac',
+      'pink',
+    ];
 
     const newStar: ConstellationStar = {
       id: `star_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
@@ -451,16 +477,24 @@ export function EditorLayout({
       title: `Звезда ${idx + 1}`,
       message: '',
       illustration: { type: 'builtin', id: 'comet' },
-      shape: 'star',
-      glowColor: 'inherit',
+      shape: isTree ? holidayShapes[idx % holidayShapes.length] : 'star',
+      glowColor: isTree ? holidayGlows[idx % holidayGlows.length] : 'inherit',
       position,
       isDraft: true,
     };
 
-    onUpdateProject((prev) => ({
-      ...prev,
-      stars: [...prev.stars, newStar],
-    }));
+    onUpdateProject((prev) => {
+      if (prev.composition === 'tree') {
+        // Keep the crown star strictly on top and distribute the new ornament cleanly on the spiral!
+        const crownId = findTreeCrownStarId(prev.stars) ?? undefined;
+        const nextStars = layoutStarsOnTreeSpiral([...prev.stars, newStar], crownId);
+        return { ...prev, stars: nextStars };
+      }
+      return {
+        ...prev,
+        stars: [...prev.stars, newStar],
+      };
+    });
     setSelectedStarId(newStar.id);
     if (activeStep !== 'stars') {
       setStarsCenterView('3d');
@@ -497,7 +531,9 @@ export function EditorLayout({
       const nextConnections = prev.connections.filter(
         (c) => c.from !== starId && c.to !== starId,
       );
-      return { ...prev, stars: filtered, connections: nextConnections };
+      const nextStars =
+        prev.composition === 'tree' ? layoutStarsOnTreeSpiral(filtered) : filtered;
+      return { ...prev, stars: nextStars, connections: nextConnections };
     });
   };
 
@@ -672,32 +708,34 @@ export function EditorLayout({
           </div>
         ) : (
           <>
-            {/* Column 1 (lg+): Left Sidebar — Stars List Only */}
-            <aside
-              data-testid="workshop-left-sidebar"
-              data-zen={zenMode}
-              aria-hidden={zenMode}
-              inert={zenMode && isDesktopMd ? true : undefined}
-              className={`hidden lg:flex gl-editor-sidebar-left-shell shrink-0 flex-col border-r gl-glass-panel min-h-0 overflow-hidden ${
-                zenMode ? 'pointer-events-none' : 'pointer-events-auto'
-              }`}
-            >
-              <div
-                data-testid="workshop-star-sidebar"
-                className={`gl-editor-sidebar-left-inner flex-1 min-h-0 flex flex-col bg-[#070512]/58 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  zenMode ? '-translate-x-full opacity-0' : 'translate-x-0 opacity-100'
+            {/* Column 1 (lg+): Left Sidebar — Stars List Only (hidden on Card step to avoid duplicating the top star bar) */}
+            {activeStep !== 'card' && (
+              <aside
+                data-testid="workshop-left-sidebar"
+                data-zen={zenMode}
+                aria-hidden={zenMode}
+                inert={zenMode && isDesktopMd ? true : undefined}
+                className={`hidden lg:flex gl-editor-sidebar-left-shell shrink-0 flex-col border-r gl-glass-panel min-h-0 overflow-hidden ${
+                  zenMode ? 'pointer-events-none' : 'pointer-events-auto'
                 }`}
               >
-                <StarList
-                  stars={project.stars}
-                  selectedStarId={activeStar?.id ?? ''}
-                  globalGlowColor={project.globalGlowColor}
-                  onSelectStar={handleSelectStarFromList}
-                  onAddStar={handleAddStar}
-                  onRemoveStar={handleRemoveStar}
-                />
-              </div>
-            </aside>
+                <div
+                  data-testid="workshop-star-sidebar"
+                  className={`gl-editor-sidebar-left-inner flex-1 min-h-0 flex flex-col bg-[#070512]/58 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                    zenMode ? '-translate-x-full opacity-0' : 'translate-x-0 opacity-100'
+                  }`}
+                >
+                  <StarList
+                    stars={project.stars}
+                    selectedStarId={activeStar?.id ?? ''}
+                    globalGlowColor={project.globalGlowColor}
+                    onSelectStar={handleSelectStarFromList}
+                    onAddStar={handleAddStar}
+                    onRemoveStar={handleRemoveStar}
+                  />
+                </div>
+              </aside>
+            )}
 
             {/* Column 2: Center Area — Live Card Editor on Step 3 OR Live 3D Scene on Steps 1, 2, 4 */}
             {activeStep === 'card' ? (
@@ -941,6 +979,8 @@ export function EditorLayout({
                     <Constellation3D
                       ref={sceneRef}
                       paletteId={project.paletteId}
+                      holidayBackdrop={project.holidayBackdrop}
+                      occasion={project.occasion}
                       globalGlowColor={project.globalGlowColor}
                       stars={project.stars}
                       connections={project.connections}
@@ -950,6 +990,7 @@ export function EditorLayout({
                       interactionMode={interactionMode}
                       finaleActive={activeStep === 'constellation'}
                       constellationAnimation={project.constellationAnimation ?? 'rotation'}
+                      composition={project.composition ?? 'free'}
                       lowPerformance={typeof window !== 'undefined' && window.innerWidth < 768}
                       reducedMotion={reducedMotion}
                       onSelectStar={handleSelectStarOnScene}
@@ -1178,7 +1219,10 @@ export function EditorLayout({
                 )}
 
                 {/* Step Body */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 overscroll-contain">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 overscroll-contain space-y-3">
+                  <p className="text-xs text-gl-text-secondary leading-snug pb-2 border-b border-white/10">
+                    {STEP_KID_GUIDANCE[activeStep]}
+                  </p>
                   {activeStep === 'stars' &&
                     (activeStar ? (
                       <StarEditor
@@ -1243,17 +1287,21 @@ export function EditorLayout({
                       onSelectConnection={handleSelectConnection}
                       onDeleteConnection={handleDeleteConnection}
                       onToggleReducedMotion={() => setReducedMotion((r) => !r)}
+                      onPreviewShapeReveal={() => {
+                        setMobilePane('scene');
+                        sceneRef.current?.playShapeReveal();
+                      }}
                     />
                   )}
                 </div>
 
                 {/* Step Navigation Footer: Назад / Далее */}
-                <div className="gl-workshop-footer shrink-0 border-t border-white/10 bg-black/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="gl-workshop-footer shrink-0 border-t border-white/10 bg-black/15 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => prevStep && goToStep(prevStep.id)}
                     disabled={!prevStep}
-                    className="gl-btn-secondary !min-h-[38px] !px-3 text-xs"
+                    className="gl-btn-secondary !min-h-[42px] !px-3.5 text-xs shrink-0"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                     <span>Назад</span>
@@ -1263,19 +1311,19 @@ export function EditorLayout({
                     <button
                       type="button"
                       onClick={() => goToStep(nextStep.id)}
-                      className="gl-btn-primary !min-h-[38px] !px-3.5 text-xs"
+                      className="gl-btn-primary flex-1 !min-h-[42px] !px-4 text-xs sm:text-[13px] font-bold"
                     >
-                      <span>Далее</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Дальше: {nextStep.label}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setShowExport(true)}
-                      className="gl-btn-primary !min-h-[38px] !px-3.5 text-xs"
+                      className="gl-btn-primary flex-1 !min-h-[42px] !px-4 text-xs sm:text-[13px] font-bold"
                     >
-                      <Download className="w-3.5 h-3.5 shrink-0" />
-                      <span>Скачать ZIP</span>
+                      <Download className="w-4 h-4 shrink-0" />
+                      <span>Скачать подарок</span>
                     </button>
                   )}
                 </div>

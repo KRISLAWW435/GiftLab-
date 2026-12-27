@@ -21,6 +21,20 @@ export interface SharedStarGeometries {
   planetInnerRing: THREE.TorusGeometry;
   planetMoonlet: THREE.OctahedronGeometry;
   sparkMote: THREE.OctahedronGeometry;
+  snowflakeArm: THREE.ExtrudeGeometry;
+  snowflakeArmEdges: THREE.EdgesGeometry;
+  ornamentCap: THREE.CylinderGeometry;
+  ornamentRing: THREE.TorusGeometry;
+  giftRibbonH: THREE.BoxGeometry;
+  giftRibbonV: THREE.BoxGeometry;
+  giftBowLoop: THREE.TorusGeometry;
+  bellClapper: THREE.SphereGeometry;
+  bellRim: THREE.TorusGeometry;
+  bellLoop: THREE.TorusGeometry;
+  lanternRoof: THREE.ConeGeometry;
+  lanternBase: THREE.CylinderGeometry;
+  lanternHandle: THREE.TorusGeometry;
+  candyBand: THREE.TorusGeometry;
   hitProxy: THREE.SphereGeometry;
   pulseRing: THREE.RingGeometry;
   selectionRing: THREE.RingGeometry;
@@ -252,6 +266,108 @@ function buildSparkShapeGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+function buildSnowflakeCoreGeometry(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const x = Math.cos(a) * 0.16;
+    const y = Math.sin(a) * 0.16;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.08,
+    bevelEnabled: true,
+    bevelThickness: 0.04,
+    bevelSize: 0.02,
+    bevelSegments: 2,
+  });
+  geo.center();
+  return geo;
+}
+
+function buildSnowflakeArmGeometry(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.028, 0.1);
+  shape.lineTo(-0.028, 0.25);
+  shape.lineTo(-0.125, 0.34);
+  shape.lineTo(-0.095, 0.375);
+  shape.lineTo(-0.028, 0.31);
+  shape.lineTo(-0.028, 0.43);
+  shape.lineTo(0, 0.5);
+  shape.lineTo(0.028, 0.43);
+  shape.lineTo(0.028, 0.31);
+  shape.lineTo(0.095, 0.375);
+  shape.lineTo(0.125, 0.34);
+  shape.lineTo(0.028, 0.25);
+  shape.lineTo(0.028, 0.1);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.045,
+    bevelEnabled: true,
+    bevelThickness: 0.022,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.0225);
+  return geo;
+}
+
+function buildGiftBoxGeometry(): THREE.ExtrudeGeometry {
+  const s = 0.29;
+  const r = 0.04;
+  const shape = new THREE.Shape();
+  shape.moveTo(-s + r, -s);
+  shape.lineTo(s - r, -s);
+  shape.quadraticCurveTo(s, -s, s, -s + r);
+  shape.lineTo(s, s - r);
+  shape.quadraticCurveTo(s, s, s - r, s);
+  shape.lineTo(-s + r, s);
+  shape.quadraticCurveTo(-s, s, -s, s - r);
+  shape.lineTo(-s, -s + r);
+  shape.quadraticCurveTo(-s, -s, -s + r, -s);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.46,
+    bevelEnabled: true,
+    bevelThickness: 0.045,
+    bevelSize: 0.032,
+    bevelSegments: 3,
+  });
+  geo.center();
+  return geo;
+}
+
+function buildBellGeometry(): THREE.LatheGeometry {
+  const pts = [
+    new THREE.Vector2(0.001, 0.34),
+    new THREE.Vector2(0.1, 0.32),
+    new THREE.Vector2(0.19, 0.22),
+    new THREE.Vector2(0.24, 0.06),
+    new THREE.Vector2(0.3, -0.14),
+    new THREE.Vector2(0.39, -0.26),
+    new THREE.Vector2(0.36, -0.3),
+    new THREE.Vector2(0.001, -0.24),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 20);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildCandyCaneGeometry(): THREE.TubeGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.08, -0.44, 0),
+    new THREE.Vector3(-0.08, 0.14, 0),
+    new THREE.Vector3(-0.06, 0.33, 0),
+    new THREE.Vector3(0.08, 0.42, 0),
+    new THREE.Vector3(0.22, 0.32, 0),
+    new THREE.Vector3(0.23, 0.18, 0),
+  ]);
+  const geo = new THREE.TubeGeometry(curve, 28, 0.088, 12, false);
+  geo.center();
+  return geo;
+}
+
 export function createSharedStarGeometries(): SharedStarGeometries {
   const starGeo = buildStarShapeGeometry();
   const heartGeo = buildHeartShapeGeometry();
@@ -261,6 +377,13 @@ export function createSharedStarGeometries(): SharedStarGeometries {
   const sparkGeo = buildSparkShapeGeometry();
   const cometHeadGeo = new THREE.IcosahedronGeometry(0.24, 0);
   const planetBodyGeo = new THREE.IcosahedronGeometry(0.275, 1);
+  const snowflakeCoreGeo = buildSnowflakeCoreGeometry();
+  const snowflakeArm = buildSnowflakeArmGeometry();
+  const ornamentGeo = new THREE.IcosahedronGeometry(0.33, 1);
+  const giftGeo = buildGiftBoxGeometry();
+  const bellGeo = buildBellGeometry();
+  const lanternBodyGeo = new THREE.CylinderGeometry(0.22, 0.17, 0.46, 6);
+  const candyGeo = buildCandyCaneGeometry();
 
   const cometPlume = buildCometPlumeGeometry();
 
@@ -289,6 +412,12 @@ export function createSharedStarGeometries(): SharedStarGeometries {
       comet: { body: cometHeadGeo, edges: new THREE.EdgesGeometry(cometHeadGeo, 12) },
       planet: { body: planetBodyGeo, edges: new THREE.EdgesGeometry(planetBodyGeo, 16) },
       spark: { body: sparkGeo, edges: new THREE.EdgesGeometry(sparkGeo, 8) },
+      snowflake: { body: snowflakeCoreGeo, edges: new THREE.EdgesGeometry(snowflakeCoreGeo, 14) },
+      ornament: { body: ornamentGeo, edges: new THREE.EdgesGeometry(ornamentGeo, 18) },
+      gift: { body: giftGeo, edges: new THREE.EdgesGeometry(giftGeo, 18) },
+      bell: { body: bellGeo, edges: new THREE.EdgesGeometry(bellGeo, 20) },
+      lantern: { body: lanternBodyGeo, edges: new THREE.EdgesGeometry(lanternBodyGeo, 16) },
+      candy: { body: candyGeo, edges: new THREE.EdgesGeometry(candyGeo, 22) },
     },
     innerGem: new THREE.OctahedronGeometry(0.145, 0),
     flowerPetal,
@@ -302,7 +431,21 @@ export function createSharedStarGeometries(): SharedStarGeometries {
     planetInnerRing: new THREE.TorusGeometry(0.39, 0.018, 8, 40),
     planetMoonlet: new THREE.OctahedronGeometry(0.072, 0),
     sparkMote: new THREE.OctahedronGeometry(0.056, 0),
-    hitProxy: new THREE.SphereGeometry(0.78, 12, 10),
+    snowflakeArm,
+    snowflakeArmEdges: new THREE.EdgesGeometry(snowflakeArm, 16),
+    ornamentCap: new THREE.CylinderGeometry(0.105, 0.12, 0.14, 12),
+    ornamentRing: new THREE.TorusGeometry(0.075, 0.02, 8, 18),
+    giftRibbonH: new THREE.BoxGeometry(0.68, 0.11, 0.59),
+    giftRibbonV: new THREE.BoxGeometry(0.11, 0.68, 0.59),
+    giftBowLoop: new THREE.TorusGeometry(0.105, 0.032, 8, 18),
+    bellClapper: new THREE.SphereGeometry(0.095, 12, 10),
+    bellRim: new THREE.TorusGeometry(0.355, 0.028, 8, 28),
+    bellLoop: new THREE.TorusGeometry(0.075, 0.022, 8, 18),
+    lanternRoof: new THREE.ConeGeometry(0.31, 0.22, 6),
+    lanternBase: new THREE.CylinderGeometry(0.24, 0.27, 0.12, 6),
+    lanternHandle: new THREE.TorusGeometry(0.13, 0.022, 8, 20, Math.PI),
+    candyBand: new THREE.TorusGeometry(0.096, 0.018, 6, 16),
+    hitProxy: new THREE.SphereGeometry(1.12, 12, 10),
     pulseRing: new THREE.RingGeometry(0.48, 0.59, 36),
     selectionRing: new THREE.RingGeometry(0.58, 0.65, 40),
     sparklePoints,
@@ -326,6 +469,20 @@ export function disposeSharedStarGeometries(geos: SharedStarGeometries): void {
   geos.planetInnerRing.dispose();
   geos.planetMoonlet.dispose();
   geos.sparkMote.dispose();
+  geos.snowflakeArm.dispose();
+  geos.snowflakeArmEdges.dispose();
+  geos.ornamentCap.dispose();
+  geos.ornamentRing.dispose();
+  geos.giftRibbonH.dispose();
+  geos.giftRibbonV.dispose();
+  geos.giftBowLoop.dispose();
+  geos.bellClapper.dispose();
+  geos.bellRim.dispose();
+  geos.bellLoop.dispose();
+  geos.lanternRoof.dispose();
+  geos.lanternBase.dispose();
+  geos.lanternHandle.dispose();
+  geos.candyBand.dispose();
   geos.hitProxy.dispose();
   geos.pulseRing.dispose();
   geos.selectionRing.dispose();
@@ -382,6 +539,8 @@ export class StarNode {
   private isPendingLink = false;
   private isStoryHero = false;
   private isStoryBackground = false;
+  private isCrownStar = false;
+  private isTreeOrnament = false;
   private storyHeroScale = 1.76;
 
   constructor(
@@ -713,6 +872,131 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
       return;
     }
 
+    if (shape === 'snowflake') {
+      const pack = this.geos.shapes.snowflake;
+      const coreMesh = new THREE.Mesh(pack.body, this.bodyMat);
+      const coreEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      this.bodyPivot.add(coreMesh, coreEdges);
+      for (let i = 0; i < 6; i++) {
+        const armHolder = new THREE.Group();
+        armHolder.rotation.z = (i / 6) * Math.PI * 2;
+        const armMesh = new THREE.Mesh(this.geos.snowflakeArm, this.bodyMat);
+        const armEdges = new THREE.LineSegments(this.geos.snowflakeArmEdges, this.edgeMat);
+        armHolder.add(armMesh, armEdges);
+        this.bodyPivot.add(armHolder);
+      }
+      const gem = new THREE.Mesh(this.geos.innerGem, this.gemMat);
+      gem.scale.setScalar(0.82);
+      this.bodyPivot.add(gem);
+      return;
+    }
+
+    if (shape === 'ornament') {
+      const pack = this.geos.shapes.ornament;
+      const ball = new THREE.Mesh(pack.body, this.bodyMat);
+      ball.position.y = -0.06;
+      const ballEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      ballEdges.position.copy(ball.position);
+      this.bodyPivot.add(ball, ballEdges);
+
+      const coreGem = new THREE.Mesh(this.geos.innerGem, this.gemMat);
+      coreGem.position.copy(ball.position);
+      coreGem.scale.setScalar(0.85);
+      this.bodyPivot.add(coreGem);
+
+      const cap = new THREE.Mesh(this.geos.ornamentCap, this.accentMat);
+      cap.position.y = 0.28;
+      const ring = new THREE.Mesh(this.geos.ornamentRing, this.accentMat);
+      ring.position.y = 0.39;
+      this.bodyPivot.add(cap, ring);
+      return;
+    }
+
+    if (shape === 'gift') {
+      const pack = this.geos.shapes.gift;
+      const box = new THREE.Mesh(pack.body, this.bodyMat);
+      box.position.y = -0.05;
+      const boxEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      boxEdges.position.copy(box.position);
+      this.bodyPivot.add(box, boxEdges);
+
+      const ribH = new THREE.Mesh(this.geos.giftRibbonH, this.accentMat);
+      ribH.position.copy(box.position);
+      const ribV = new THREE.Mesh(this.geos.giftRibbonV, this.accentMat);
+      ribV.position.copy(box.position);
+      this.bodyPivot.add(ribH, ribV);
+
+      const leftLoop = new THREE.Mesh(this.geos.giftBowLoop, this.accentMat);
+      leftLoop.position.set(-0.11, 0.34, 0);
+      leftLoop.rotation.z = 0.42;
+      const rightLoop = new THREE.Mesh(this.geos.giftBowLoop, this.accentMat);
+      rightLoop.position.set(0.11, 0.34, 0);
+      rightLoop.rotation.z = -0.42;
+      const knot = new THREE.Mesh(this.geos.moonStarlet, this.gemMat);
+      knot.position.set(0, 0.31, 0);
+      knot.scale.setScalar(0.95);
+      this.bodyPivot.add(leftLoop, rightLoop, knot);
+      return;
+    }
+
+    if (shape === 'bell') {
+      const pack = this.geos.shapes.bell;
+      const bellBody = new THREE.Mesh(pack.body, this.bodyMat);
+      const bellEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      this.bodyPivot.add(bellBody, bellEdges);
+
+      const rim = new THREE.Mesh(this.geos.bellRim, this.accentMat);
+      rim.position.y = -0.25;
+      rim.rotation.x = Math.PI / 2;
+      const clapper = new THREE.Mesh(this.geos.bellClapper, this.gemMat);
+      clapper.position.y = -0.34;
+      const topLoop = new THREE.Mesh(this.geos.bellLoop, this.accentMat);
+      topLoop.position.y = 0.39;
+      this.bodyPivot.add(rim, clapper, topLoop);
+      return;
+    }
+
+    if (shape === 'lantern') {
+      const pack = this.geos.shapes.lantern;
+      const glass = new THREE.Mesh(pack.body, this.bodyMat);
+      glass.position.y = -0.04;
+      const glassEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      glassEdges.position.copy(glass.position);
+      this.bodyPivot.add(glass, glassEdges);
+
+      const ember = new THREE.Mesh(this.geos.innerGem, this.gemMat);
+      ember.position.y = -0.04;
+      ember.scale.setScalar(0.95);
+      const roof = new THREE.Mesh(this.geos.lanternRoof, this.accentMat);
+      roof.position.y = 0.28;
+      const base = new THREE.Mesh(this.geos.lanternBase, this.accentMat);
+      base.position.y = -0.32;
+      const handle = new THREE.Mesh(this.geos.lanternHandle, this.accentMat);
+      handle.position.y = 0.38;
+      this.bodyPivot.add(ember, roof, base, handle);
+      return;
+    }
+
+    if (shape === 'candy') {
+      const pack = this.geos.shapes.candy;
+      const cane = new THREE.Mesh(pack.body, this.bodyMat);
+      const caneEdges = new THREE.LineSegments(pack.edges, this.edgeMat);
+      this.bodyPivot.add(cane, caneEdges);
+
+      // Decorative metallic stripes wrapped along the straight candy shaft
+      [-0.28, -0.1, 0.08].forEach((yy) => {
+        const band = new THREE.Mesh(this.geos.candyBand, this.accentMat);
+        band.position.set(-0.155, yy, 0);
+        band.rotation.x = Math.PI / 2 - 0.32;
+        this.bodyPivot.add(band);
+      });
+      const tipGem = new THREE.Mesh(this.geos.moonStarlet, this.gemMat);
+      tipGem.position.set(0.16, 0.22, 0);
+      tipGem.scale.setScalar(0.8);
+      this.bodyPivot.add(tipGem);
+      return;
+    }
+
     // Standard sculpted crystal shapes: star, heart, moon, spark
     const pack = this.geos.shapes[shape] ?? this.geos.shapes.star;
     const bodyMesh = new THREE.Mesh(pack.body, this.bodyMat);
@@ -789,6 +1073,8 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
     pendingLink?: boolean;
     storyHero?: boolean;
     storyBackground?: boolean;
+    crownStar?: boolean;
+    onTree?: boolean;
     storyHeroScale?: number;
   }): void {
     const newlySelected =
@@ -801,6 +1087,8 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
     if (opts.pendingLink !== undefined) this.isPendingLink = opts.pendingLink;
     if (opts.storyHero !== undefined) this.isStoryHero = opts.storyHero;
     if (opts.storyBackground !== undefined) this.isStoryBackground = opts.storyBackground;
+    if (opts.crownStar !== undefined) this.isCrownStar = opts.crownStar;
+    if (opts.onTree !== undefined) this.isTreeOrnament = opts.onTree;
     if (opts.storyHeroScale !== undefined) this.storyHeroScale = opts.storyHeroScale;
     if (newlySelected) this.triggerPulse();
   }
@@ -889,9 +1177,14 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
         ? 1 + 0.085 * Math.sin(elapsed * 2.2 + this.phaseOffset)
         : 1;
 
-    const baseTargetScale = roleScale * this.targetReveal * breathFactor;
+    const crownBoost = this.isCrownStar
+      ? 1.48
+      : this.isTreeOrnament && !this.isStoryHero
+        ? 0.72
+        : 1.0;
+    const baseTargetScale = roleScale * crownBoost * this.targetReveal * breathFactor;
 
-    const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-7.5 * dt);
+    const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-5.6 * dt);
     this.currentScale = THREE.MathUtils.lerp(this.currentScale, baseTargetScale, dampFactor);
     this.group.scale.setScalar(Math.max(0.001, this.currentScale));
     this.group.visible = this.targetReveal > 0.002 || this.currentScale > 0.015;
@@ -905,6 +1198,15 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
       this.crystalGroup.position.y = THREE.MathUtils.lerp(this.crystalGroup.position.y, 0, stabilize);
       this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, 0, stabilize);
       this.bodyPivot.rotation.z = THREE.MathUtils.lerp(this.bodyPivot.rotation.z, 0, stabilize);
+    } else if (this.isCrownStar) {
+      // Keep the Christmas tree crown star proudly straight & centered (never tilted or crooked!)
+      this.crystalGroup.position.y = Math.sin(elapsed * 1.15) * 0.025;
+      this.bodyPivot.rotation.x = 0;
+      this.bodyPivot.rotation.z = 0;
+      this.bodyPivot.rotation.y = Math.sin(elapsed * 0.55) * 0.14;
+      this.sparkleCloud.rotation.z = elapsed * 0.18;
+      this.sparkleCloud.rotation.y = 0;
+      this.flareMat.rotation = 0;
     } else {
       this.crystalGroup.position.y = Math.sin(elapsed * 1.35 + this.phaseOffset) * 0.055;
       const baseSpin = this.isStoryHero
@@ -917,12 +1219,19 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
               ? 0.46
               : 0.3;
 
-      this.bodyPivot.rotation.y += dt * baseSpin;
-      this.bodyPivot.rotation.x = Math.cos(elapsed * 0.55 + this.phaseOffset) * 0.14;
-      this.bodyPivot.rotation.z =
-        this.currentShape === 'spark'
-          ? Math.sin(elapsed * 0.8 + this.phaseOffset) * 0.12
-          : Math.sin(elapsed * 0.45 + this.phaseOffset) * 0.04;
+      if (this.isStoryHero) {
+        // Show hero star straight-on with a gentle playful sway so flat shapes like snowflakes never turn edge-on
+        this.bodyPivot.rotation.y = Math.sin(elapsed * 0.85 + this.phaseOffset) * 0.24;
+        this.bodyPivot.rotation.x = Math.cos(elapsed * 0.65 + this.phaseOffset) * 0.08;
+        this.bodyPivot.rotation.z = Math.sin(elapsed * 0.5 + this.phaseOffset) * 0.04;
+      } else {
+        this.bodyPivot.rotation.y += dt * baseSpin;
+        this.bodyPivot.rotation.x = Math.cos(elapsed * 0.55 + this.phaseOffset) * 0.14;
+        this.bodyPivot.rotation.z =
+          this.currentShape === 'spark'
+            ? Math.sin(elapsed * 0.8 + this.phaseOffset) * 0.12
+            : Math.sin(elapsed * 0.45 + this.phaseOffset) * 0.04;
+      }
 
       this.sparkleCloud.rotation.z = elapsed * 0.26 + this.phaseOffset;
       this.sparkleCloud.rotation.y = elapsed * 0.2;
@@ -930,7 +1239,8 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
     }
 
     // Balanced pearlescent crystal & halo luminosity (preserves 3D facets without glow blowout)
-    const boost = this.isStoryHero
+    const crownGlow = this.isCrownStar ? 1.38 : 1.0;
+    const boost = (this.isStoryHero
       ? 1.35
       : this.isStoryBackground
         ? 0.65
@@ -944,14 +1254,14 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
                 ? 1.18
                 : this.isVisited
                   ? 1.06
-                  : 1.0;
+                  : 1.0) * crownGlow;
 
     this.bodyMat.emissiveIntensity = 0.12 * boost * shimmer;
     this.bodyMat.iridescence = staticMode ? 0.56 : 0.64 + 0.18 * Math.sin(elapsed * 1.6 + this.phaseOffset);
     this.gemMat.emissiveIntensity = 0.4 * boost * shimmer;
-    this.edgeMat.opacity = Math.min(0.56, 0.32 * boost * shimmer);
-    this.haloMat.opacity = Math.min(0.38, (isBreathe ? 0.22 : 0.17) * boost * shimmer);
-    this.flareMat.opacity = Math.min(0.28, (isBreathe ? 0.16 : 0.12) * boost * shimmer);
+    this.edgeMat.opacity = Math.min(0.62, 0.32 * boost * shimmer);
+    this.haloMat.opacity = Math.min(this.isCrownStar ? 0.55 : 0.38, (isBreathe ? 0.22 : 0.17) * boost * shimmer);
+    this.flareMat.opacity = Math.min(this.isCrownStar ? 0.48 : 0.28, (isBreathe ? 0.16 : 0.12) * boost * shimmer);
 
     const haloSize =
       (this.isStoryHero
@@ -964,7 +1274,9 @@ totalEmissiveRadiance = totalEmissiveRadiance * mix(vec3(1.0), crystalNeon, 0.82
               ? 1.52
               : this.isHovered
                 ? 1.46
-                : 1.32) * shimmer;
+                : 1.32) *
+      (this.isCrownStar ? 1.52 : this.isTreeOrnament && !this.isStoryHero ? 0.78 : 1) *
+      shimmer;
     this.haloSprite.scale.set(haloSize, haloSize, 1);
 
     // Steady active-selection ring in editor mode

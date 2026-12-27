@@ -3,17 +3,24 @@ import { StarShapePreview } from '../assets/shapePreviews';
 import {
   COSMIC_PALETTES,
   GLOW_COLORS,
+  HOLIDAY_BACKDROPS,
   buildLegacySequentialConnections,
+  findTreeCrownStarId,
+  resolveHolidayBackdrop,
   resolveStarGlowHex,
   resolveStarShape,
+  snapPointOntoTreeSpiral,
 } from '../scene/paletteConfig';
 import type {
+  CompositionPresetId,
   ConstellationAnimationId,
   ConstellationStar,
   CosmicPaletteId,
   DeviceConstellationLayout,
   EditorInteractionMode,
   GlowColorId,
+  HolidayBackdropId,
+  OccasionId,
   RecipientPhase,
   StarConnection,
   StarPosition3D,
@@ -21,6 +28,8 @@ import type {
 
 interface Constellation2DFallbackProps {
   paletteId: CosmicPaletteId;
+  holidayBackdrop?: HolidayBackdropId;
+  occasion?: OccasionId;
   globalGlowColor: GlowColorId;
   stars: ConstellationStar[];
   connections?: StarConnection[];
@@ -35,6 +44,7 @@ interface Constellation2DFallbackProps {
   reducedMotion?: boolean;
   constellationLayout?: DeviceConstellationLayout;
   constellationAnimation?: ConstellationAnimationId;
+  composition?: CompositionPresetId;
   onSelectStar?: (starId: string) => void;
   onSelectConnection?: (connectionId: string | null) => void;
   onMoveStar?: (starId: string, position: StarPosition3D) => void;
@@ -76,6 +86,8 @@ function percentToWorld(
 
 export function Constellation2DFallback({
   paletteId,
+  holidayBackdrop,
+  occasion,
   globalGlowColor,
   stars,
   connections,
@@ -90,15 +102,22 @@ export function Constellation2DFallback({
   reducedMotion = false,
   constellationLayout,
   constellationAnimation = 'rotation',
+  composition,
   onSelectStar,
   onSelectConnection,
   onMoveStar,
 }: Constellation2DFallbackProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dragOffsetPctRef = useRef<{ left: number; top: number }>({ left: 0, top: 0 });
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
   const palette = COSMIC_PALETTES[paletteId];
+  const activeHolidayId = resolveHolidayBackdrop({ occasion, holidayBackdrop });
+  const activeHolidayBg =
+    activeHolidayId !== 'none'
+      ? HOLIDAY_BACKDROPS.find((b) => b.id === activeHolidayId)?.cssGradient
+      : undefined;
   const visitedSet = new Set(visitedStarIds);
   const starMap = new Map(stars.map((s) => [s.id, s]));
   const activeConnections =
@@ -157,10 +176,21 @@ export function Constellation2DFallback({
     if (draggingId && interactionMode === 'arrange') {
       const targetStar = stars.find((s) => s.id === draggingId);
       if (!targetStar) return;
-      const leftPct = ((e.clientX - rect.left) / rect.width) * 100;
-      const topPct = ((e.clientY - rect.top) / rect.height) * 100;
+      const leftPct =
+        ((e.clientX - rect.left) / rect.width) * 100 + dragOffsetPctRef.current.left;
+      const topPct =
+        ((e.clientY - rect.top) / rect.height) * 100 + dragOffsetPctRef.current.top;
       const { x, y } = percentToWorld(leftPct, topPct, extentX, extentY);
-      onMoveStar?.(draggingId, { x, y, z: targetStar.position.z });
+      if (composition === 'tree') {
+        const isCrown = draggingId === findTreeCrownStarId(stars);
+        const snapped = snapPointOntoTreeSpiral(
+          { x, y, z: targetStar.position.z },
+          isCrown,
+        );
+        onMoveStar?.(draggingId, snapped);
+      } else {
+        onMoveStar?.(draggingId, { x, y, z: targetStar.position.z });
+      }
       return;
     }
 
@@ -183,7 +213,7 @@ export function Constellation2DFallback({
         }
       }}
       className="relative w-full h-full overflow-hidden select-none"
-      style={{ background: palette.cssGradient }}
+      style={{ background: activeHolidayBg ?? palette.cssGradient }}
       aria-label="Космическое созвездие (облегчённый режим)"
     >
       {/* Constellation connection lines */}
@@ -201,6 +231,78 @@ export function Constellation2DFallback({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
+          {composition === 'tree' && stars.length > 0 && (() => {
+            const pts = stars.map((s) =>
+              worldToPercent(s.position.x, s.position.y, extentX, extentY, appliedLayout),
+            );
+            // Anchor the spiral strictly on the crown (topmost) star so it never appears shifted or crooked
+            const crownPt = pts.reduce((top, p) => (p.top < top.top ? p : top), pts[0]);
+            const cx = crownPt.left;
+            const topY = Math.max(6, crownPt.top);
+            const maxY = Math.max(...pts.map((p) => p.top));
+            const maxAbsDx = Math.max(16, ...pts.map((p) => Math.abs(p.left - cx)));
+            const halfW = maxAbsDx * 1.1;
+            const botY = Math.min(92, maxY + 2);
+            const turns = 4.2;
+            const sparkCount = 72;
+            const charmColors = ['#fde68a', '#bae6fd', '#fbcfe8', '#d8b4fe'];
+            const sparks = [];
+            for (let i = 0; i < sparkCount; i++) {
+              const t = i / (sparkCount - 1);
+              const r = (1 - t) * halfW;
+              const ang = Math.PI * 1.1 + t * turns * Math.PI * 2;
+              const x = cx + Math.cos(ang) * r;
+              const y = botY - t * (botY - topY);
+              const sz = 0.65 + (i % 4 === 0 ? 1.05 : i % 2 === 0 ? 0.6 : 0.28);
+              const kind = i % 5 === 0 ? 'snow' : i % 3 === 0 ? 'star' : 'orb';
+              sparks.push({ x, y, sz, kind, color: charmColors[i % charmColors.length], key: `sp-${i}` });
+            }
+            return (
+              <g pointerEvents="none">
+                <defs>
+                  <radialGradient id="gl-tree-spiral-bokeh" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#fff8dc" stopOpacity="0.9" />
+                    <stop offset="45%" stopColor="#fde047" stopOpacity="0.38" />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                {sparks.map((s) => {
+                  if (s.kind === 'snow') {
+                    const sr = s.sz * 1.25;
+                    return (
+                      <g key={s.key} stroke="#e0f2fe" strokeWidth="0.28" strokeOpacity="0.9" strokeLinecap="round">
+                        <line x1={s.x} y1={s.y - sr} x2={s.x} y2={s.y + sr} />
+                        <line x1={s.x - sr * 0.86} y1={s.y - sr * 0.5} x2={s.x + sr * 0.86} y2={s.y + sr * 0.5} />
+                        <line x1={s.x - sr * 0.86} y1={s.y + sr * 0.5} x2={s.x + sr * 0.86} y2={s.y - sr * 0.5} />
+                      </g>
+                    );
+                  }
+                  if (s.kind === 'star') {
+                    return (
+                      <path
+                        key={s.key}
+                        d={`M${s.x} ${s.y - s.sz * 1.4} L${s.x + s.sz * 0.32} ${s.y - s.sz * 0.32} L${s.x + s.sz * 1.4} ${s.y} L${s.x + s.sz * 0.32} ${s.y + s.sz * 0.32} L${s.x} ${s.y + s.sz * 1.4} L${s.x - s.sz * 0.32} ${s.y + s.sz * 0.32} L${s.x - s.sz * 1.4} ${s.y} L${s.x - s.sz * 0.32} ${s.y - s.sz * 0.32} Z`}
+                        fill="#fff7cc"
+                        fillOpacity="0.92"
+                      />
+                    );
+                  }
+                  return (
+                    <circle
+                      key={s.key}
+                      cx={s.x}
+                      cy={s.y}
+                      r={s.sz * 1.15}
+                      fill={s.color}
+                      fillOpacity="0.52"
+                    />
+                  );
+                })}
+                {/* Radiant golden crown starburst halo dead-center behind crown star */}
+                <circle cx={cx} cy={topY} r={halfW * 0.44} fill="url(#gl-tree-spiral-bokeh)" />
+              </g>
+            );
+          })()}
           {activeConnections.map((conn) => {
             const fromStar = starMap.get(conn.from);
             const toStar = starMap.get(conn.to);
@@ -272,11 +374,22 @@ export function Constellation2DFallback({
           const isPending = pendingLinkStarId === star.id;
           const isVisited = visitedSet.has(star.id);
 
+          const crownStarId =
+            composition === 'tree' ? findTreeCrownStarId(stars) : null;
+          const isCrown = Boolean(crownStarId && star.id === crownStarId);
+          const isTreeOrn = composition === 'tree' && !isCrown && !isHero;
+
           const sizePx = isHero
             ? 96
-            : isSelected || finaleActive || isPending
-              ? 46
-              : 38;
+            : isCrown
+              ? 60
+              : isTreeOrn
+                ? isSelected || isPending
+                  ? 38
+                  : 30
+                : isSelected || finaleActive || isPending
+                  ? 46
+                  : 38;
 
           return (
             <button
@@ -285,6 +398,17 @@ export function Constellation2DFallback({
               onPointerDown={(e) => {
                 if (interactionMode === 'arrange') {
                   e.stopPropagation();
+                  const rect = containerRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    const ptrLeft = ((e.clientX - rect.left) / rect.width) * 100;
+                    const ptrTop = ((e.clientY - rect.top) / rect.height) * 100;
+                    dragOffsetPctRef.current = {
+                      left: pos.left - ptrLeft,
+                      top: pos.top - ptrTop,
+                    };
+                  } else {
+                    dragOffsetPctRef.current = { left: 0, top: 0 };
+                  }
                   setDraggingId(star.id);
                 }
               }}
@@ -292,7 +416,13 @@ export function Constellation2DFallback({
                 e.stopPropagation();
                 onSelectStar?.(star.id);
               }}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-2xl p-1.5 cursor-pointer flex flex-col items-center transition-all duration-500"
+              className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-2xl p-2 flex flex-col items-center ${
+                draggingId === star.id
+                  ? 'cursor-grabbing'
+                  : interactionMode === 'arrange'
+                    ? 'cursor-grab transition-all duration-300'
+                    : 'cursor-pointer transition-all duration-500'
+              }`}
               style={{
                 left: `${pos.left}%`,
                 top: `${pos.top}%`,
@@ -325,7 +455,9 @@ export function Constellation2DFallback({
                   shape={shape}
                   color={glowCfg.hex}
                   coreColor={glowCfg.coreHex}
-                  className={isHero ? 'w-20 h-20' : 'w-8 h-8'}
+                  className={
+                    isHero ? 'w-20 h-20' : isCrown ? 'w-12 h-12' : isTreeOrn ? 'w-6 h-6' : 'w-8 h-8'
+                  }
                 />
               </span>
               {!isHero && (

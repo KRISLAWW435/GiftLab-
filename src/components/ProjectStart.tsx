@@ -12,7 +12,9 @@ import {
   COMPOSITION_PRESETS,
   COSMIC_PALETTES,
   OCCASION_PRESETS,
+  READY_MADE_TEMPLATES,
   createNewProject,
+  createProjectFromTemplate,
 } from '../scene/paletteConfig';
 import {
   isStarComplete,
@@ -40,15 +42,15 @@ export function ProjectStart({
   onDuplicateProject,
   onDeleteProject,
 }: ProjectStartProps) {
-  const [selectedOccasion, setSelectedOccasion] = useState<OccasionId>('birthday');
+  const [selectedOccasion, setSelectedOccasion] = useState<OccasionId>('new_year');
   const [selectedComposition, setSelectedComposition] =
-    useState<CompositionPresetId>('free');
+    useState<CompositionPresetId>('tree');
   const [titleInput, setTitleInput] = useState('');
   const [recipientInput, setRecipientInput] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const activePreset =
-    OCCASION_PRESETS.find((p) => p.id === selectedOccasion) ?? OCCASION_PRESETS[2];
+    OCCASION_PRESETS.find((p) => p.id === selectedOccasion) ?? OCCASION_PRESETS[0];
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,20 +86,86 @@ export function ProjectStart({
       </header>
 
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12 space-y-10">
-        {/* Hero + Create Project Split */}
+        {/* Quick-Start Ready-Made Holiday Templates (1-click launch for kids 10-15) */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-amber-200/90">
+                Быстрый старт в 1 клик
+              </p>
+              <h1 className="gl-title-display font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold leading-[1.15] tracking-[-0.025em] [text-wrap:balance] text-white">
+                Выбери готовое созвездие — и просто добавь пожелания
+              </h1>
+            </div>
+            <p className="text-sm text-gl-text-secondary shrink-0 sm:text-right max-w-xs">
+              Все фигуры уже настроены и красиво помещаются на экране телефона
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {READY_MADE_TEMPLATES.map((tpl) => {
+              const pal = COSMIC_PALETTES[tpl.paletteId];
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  data-testid={`ready-template-${tpl.id}`}
+                  onClick={() => {
+                    const project = createProjectFromTemplate(tpl.id, recipientInput.trim() || undefined);
+                    onCreateProject(project);
+                  }}
+                  className="group gl-card gl-card-interactive p-4 text-left flex flex-col justify-between gap-3 cursor-pointer min-h-[156px]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div
+                      className="w-14 h-12 rounded-xl border border-white/15 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+                      style={{ background: pal.cssGradient }}
+                    >
+                      <CompositionPresetPreview
+                        preset={tpl.composition}
+                        color={pal.lineTint}
+                        className="w-11 h-9"
+                      />
+                    </div>
+                    {tpl.badge && (
+                      <span className="text-xs font-semibold text-amber-200/95">
+                        {tpl.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <h2 className="font-display text-base font-bold text-white group-hover:text-amber-200 transition-colors">
+                      {tpl.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-gl-text-secondary leading-snug">
+                      {tpl.subtitle}
+                    </p>
+                  </div>
+
+                  <div className="text-xs font-semibold text-violet-300 group-hover:text-white transition-colors flex items-center gap-1">
+                    <span>Открыть заготовку →</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Hero + Custom Create Project Split */}
         <section className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            <div className="lg:col-span-5 space-y-5 pt-1">
-              <p className="text-base font-medium text-violet-300/90">
-                Шаблон «Созвездие пожеланий»
+            <div className="lg:col-span-5 space-y-4 pt-1">
+              <p className="text-sm font-medium text-violet-300/90">
+                Или собери с нуля по шагам
               </p>
-              <h1 className="gl-title-display font-display text-4xl sm:text-5xl lg:text-[3.15rem] font-extrabold leading-[1.2] tracking-[-0.025em] [text-wrap:balance] text-white">
+              <h2 className="gl-title-display font-display text-2xl sm:text-3xl font-extrabold leading-[1.2] tracking-[-0.02em] [text-wrap:balance] text-white">
                 Создай собственную вселенную с пожеланиями
-              </h1>
-              <p className="text-gl-text-secondary text-base sm:text-lg leading-relaxed">
-                Расставь звёзды в трёхмерном пространстве, выбери космическую палитру,
-                добавь картинки и тёплые слова. Готовый подарок можно скачать одним
-                архивом — он откроется в браузере даже без интернета.
+              </h2>
+              <p className="text-gl-text-secondary text-sm sm:text-base leading-relaxed">
+                Конструктор проведёт по 4 простым шагам: сначала пожелания, потом форма
+                и магия появления, затем открытка и проверка на телефоне. Готовый подарок
+                можно скачать одним архивом — он откроется даже без интернета.
               </p>
             </div>
 
@@ -184,7 +252,7 @@ export function ProjectStart({
                 <span className="gl-label block">
                   Начальная форма созвездия
                 </span>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                   {COMPOSITION_PRESETS.map((comp) => {
                     const active = comp.id === selectedComposition;
                     return (
@@ -193,13 +261,13 @@ export function ProjectStart({
                         type="button"
                         data-selected={active}
                         onClick={() => setSelectedComposition(comp.id)}
-                        className="gl-choice flex items-center gap-2.5 p-3 text-left"
+                        className="gl-choice flex flex-col items-center justify-center gap-1.5 p-2.5 text-center"
                       >
                         <CompositionPresetPreview
                           preset={comp.id}
                           className="w-10 h-8 shrink-0 gl-icon-3d"
                         />
-                        <span className="text-xs sm:text-sm font-semibold leading-tight">
+                        <span className="text-xs font-semibold leading-tight">
                           {comp.name === 'Свободная композиция' ? 'Свободная' : comp.name}
                         </span>
                       </button>

@@ -29,9 +29,7 @@ export function PreviewWorkspace({
   embedded = false,
   onExitPreview,
 }: PreviewWorkspaceProps) {
-  const [device, setDevice] = useState<PreviewDeviceId>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'phone' : 'desktop',
-  );
+  const [device, setDevice] = useState<PreviewDeviceId>('phone');
   const [sessionKey, setSessionKey] = useState(0);
 
   const handleRestartScenario = () => {

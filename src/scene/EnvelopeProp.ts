@@ -1,6 +1,103 @@
 import * as THREE from 'three';
-import type { EnvelopeSettings } from '../types/project';
+import type { EnvelopeSealSymbol, EnvelopeSettings } from '../types/project';
 import type { CosmicPaletteConfig, GlowColorConfig } from './paletteConfig';
+import { resolveEnvelopeSealSymbol } from './paletteConfig';
+
+function createSealSymbolGeometry(symbol: EnvelopeSealSymbol): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+
+  if (symbol === 'snowflake') {
+    // Crisp 6-armed winter snowflake silhouette (12 vertices per arm around core)
+    const arms = 6;
+    const outerR = 0.225;
+    const branchR = 0.165;
+    const branchSideR = 0.145;
+    const neckR = 0.072;
+    const step = (Math.PI * 2) / arms;
+    for (let i = 0; i < arms; i++) {
+      const a = i * step - Math.PI / 2;
+      const pts: Array<[number, number]> = [
+        [a - 0.17, neckR],
+        [a - 0.23, branchSideR],
+        [a - 0.08, branchR],
+        [a, outerR],
+        [a + 0.08, branchR],
+        [a + 0.23, branchSideR],
+        [a + 0.17, neckR],
+      ];
+      pts.forEach(([ang, rad], idx) => {
+        const x = Math.cos(ang) * rad;
+        const y = Math.sin(ang) * rad;
+        if (i === 0 && idx === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      });
+    }
+    shape.closePath();
+  } else if (symbol === 'tree') {
+    // Symmetrical 3-tier Christmas fir tree centered cleanly on the seal
+    shape.moveTo(0, 0.225);
+    shape.lineTo(0.085, 0.095);
+    shape.lineTo(0.042, 0.095);
+    shape.lineTo(0.135, -0.025);
+    shape.lineTo(0.068, -0.025);
+    shape.lineTo(0.185, -0.145);
+    shape.lineTo(0.042, -0.145);
+    shape.lineTo(0.042, -0.215);
+    shape.lineTo(-0.042, -0.215);
+    shape.lineTo(-0.042, -0.145);
+    shape.lineTo(-0.185, -0.145);
+    shape.lineTo(-0.068, -0.025);
+    shape.lineTo(-0.135, -0.025);
+    shape.lineTo(-0.042, 0.095);
+    shape.lineTo(-0.085, 0.095);
+    shape.closePath();
+  } else if (symbol === 'heart') {
+    shape.moveTo(0, -0.185);
+    shape.bezierCurveTo(0.16, -0.09, 0.23, 0.045, 0.2, 0.135);
+    shape.bezierCurveTo(0.175, 0.205, 0.075, 0.22, 0, 0.135);
+    shape.bezierCurveTo(-0.075, 0.22, -0.175, 0.205, -0.2, 0.135);
+    shape.bezierCurveTo(-0.23, 0.045, -0.16, -0.09, 0, -0.185);
+    shape.closePath();
+  } else if (symbol === 'sparkle') {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 0.235 : 0.068;
+      const sx = Math.cos(a) * rad;
+      const sy = Math.sin(a) * rad;
+      if (i === 0) shape.moveTo(sx, sy);
+      else shape.lineTo(sx, sy);
+    }
+    shape.closePath();
+  } else if (symbol === 'crown') {
+    shape.moveTo(-0.185, -0.125);
+    shape.lineTo(0.185, -0.125);
+    shape.lineTo(0.205, 0.095);
+    shape.lineTo(0.085, -0.01);
+    shape.lineTo(0, 0.155);
+    shape.lineTo(-0.085, -0.01);
+    shape.lineTo(-0.205, 0.095);
+    shape.closePath();
+  } else {
+    // Classic 5-point star (and radiant default)
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const rad = i % 2 === 0 ? 0.225 : 0.096;
+      const sx = Math.cos(a) * rad;
+      const sy = Math.sin(a) * rad;
+      if (i === 0) shape.moveTo(sx, sy);
+      else shape.lineTo(sx, sy);
+    }
+    shape.closePath();
+  }
+
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.03,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+  });
+}
 
 export class EnvelopeProp {
   public readonly group = new THREE.Group();
@@ -44,6 +141,7 @@ export class EnvelopeProp {
   private isHovered = false;
   private sealedScale = 1;
   private sealedOffsetY = 0;
+  private currentSealSymbol: EnvelopeSealSymbol = 'star';
 
   constructor(
     palette: CosmicPaletteConfig,
@@ -172,25 +270,9 @@ export class EnvelopeProp {
     this.sealRimMesh.position.z = 0.025;
     this.sealGroup.add(this.sealRimMesh);
 
-    // 6. Raised 8-point radiant star emblem on the seal
-    const starShape = new THREE.Shape();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      const rad = i % 2 === 0 ? 0.24 : 0.095;
-      const sx = Math.cos(a) * rad;
-      const sy = Math.sin(a) * rad;
-      if (i === 0) starShape.moveTo(sx, sy);
-      else starShape.lineTo(sx, sy);
-    }
-    starShape.closePath();
-
-    this.sealStarGeo = new THREE.ExtrudeGeometry(starShape, {
-      depth: 0.03,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.01,
-      bevelSegments: 2,
-    });
+    // 6. Raised emblem on the seal (star, snowflake, tree, heart, sparkle, crown)
+    this.currentSealSymbol = resolveEnvelopeSealSymbol(envelopeSettings?.sealSymbol);
+    this.sealStarGeo = createSealSymbolGeometry(this.currentSealSymbol);
     this.sealStarMat = new THREE.MeshStandardMaterial({
       color: glow.coreHex,
       emissive: glow.hex,
@@ -307,6 +389,15 @@ export class EnvelopeProp {
       this.sealHaloMat.color.set(glow.hex);
       this.innerGlowMat.color.set(glow.coreHex);
       this.burstMat.color.set(glow.hex);
+    }
+
+    const nextSymbol = resolveEnvelopeSealSymbol(envelopeSettings?.sealSymbol);
+    if (nextSymbol !== this.currentSealSymbol) {
+      this.currentSealSymbol = nextSymbol;
+      const oldGeo = this.sealStarGeo;
+      this.sealStarGeo = createSealSymbolGeometry(nextSymbol);
+      this.sealStarMesh.geometry = this.sealStarGeo;
+      oldGeo.dispose();
     }
   }
 
@@ -458,9 +549,10 @@ export class EnvelopeProp {
         this.group.position.y = this.sealedOffsetY + Math.sin(elapsed * 1.45) * 0.08;
         this.group.rotation.y = Math.sin(elapsed * 0.7) * 0.12;
         this.group.rotation.x = Math.cos(elapsed * 0.85) * 0.05;
-        this.sealStarMesh.rotation.z = Math.sin(elapsed * 0.9) * 0.08;
+        this.sealStarMesh.rotation.z = Math.sin(elapsed * 0.9) * 0.045;
       } else {
         this.group.position.y = this.sealedOffsetY;
+        this.sealStarMesh.rotation.z = 0;
       }
 
       const targetScale = this.isHovered ? 1.05 : 1.0;

@@ -29,7 +29,6 @@ import type {
   DeviceLayoutKey,
   RecipientPhase,
 } from './types/project';
-import { resolveViewportDeviceMode } from './scene/paletteConfig';
 
 function mergeStarPatchLocal(
   star: ConstellationStar,
@@ -123,11 +122,7 @@ function PreviewIframeHost({
   const [project, setProject] = useState<ConstellationProject | null>(() =>
     readParentPreviewSnapshot(previewKey),
   );
-  const [deviceMode, setDeviceMode] = useState<DeviceLayoutKey>(() =>
-    typeof window !== 'undefined'
-      ? resolveViewportDeviceMode(window.innerWidth, window.innerHeight)
-      : 'desktop',
-  );
+  const [deviceMode, setDeviceMode] = useState<DeviceLayoutKey>('phone');
   const [editMode, setEditMode] = useState(false);
   const [selectedTarget, setSelectedTarget] = useState<EditableCardTarget | null>('text');
   const [jumpTo, setJumpTo] = useState<PreviewJumpTarget | null>(null);

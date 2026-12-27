@@ -256,6 +256,115 @@ export function StarShapePreview({
           <circle cx="12" cy="36" r="1.3" fill="#a5f3fc" fillOpacity="0.85" />
         </g>
       )}
+
+      {shape === 'snowflake' && (
+        <g>
+          {[0, 60, 120].map((deg) => (
+            <line
+              key={deg}
+              x1="24"
+              y1="6"
+              x2="24"
+              y2="42"
+              transform={`rotate(${deg} 24 24)`}
+              stroke="rgba(255,255,255,0.9)"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            />
+          ))}
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <path
+              key={`b-${deg}`}
+              d="M20 12L24 16L28 12"
+              transform={`rotate(${deg} 24 24)`}
+              stroke="#a5f3fc"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
+          <circle cx="24" cy="24" r="5.5" fill={`url(#${gradBodyId})`} stroke="#fff" strokeWidth="1.2" />
+          <circle cx="24" cy="24" r="2.2" fill="#ffffff" />
+        </g>
+      )}
+
+      {shape === 'ornament' && (
+        <g>
+          <path d="M20 11a4 4 0 0 1 8 0" stroke="#fde68a" strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="19" y="10.5" width="10" height="5" rx="1.5" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1" />
+          <circle
+            cx="24"
+            cy="27"
+            r="13.5"
+            fill={`url(#${gradBodyId})`}
+            stroke="rgba(255,255,255,0.88)"
+            strokeWidth="1.5"
+          />
+          <path d="M13 24c4 3 18 3 22 0" stroke="rgba(255,255,255,0.65)" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M13.5 31c4.5 2.5 16.5 2.5 21 0" stroke="#fde68a" strokeWidth="1.3" strokeLinecap="round" opacity="0.85" />
+          <ellipse cx="19" cy="21" rx="3.4" ry="4.5" transform="rotate(-24 19 21)" fill={`url(#${gradGlossId})`} />
+        </g>
+      )}
+
+      {shape === 'gift' && (
+        <g>
+          <path d="M24 14C20 7.5 12 8.5 13.5 13C14.5 16 21 15.5 24 15Z" fill="#fde68a" stroke="#fff" strokeWidth="1" />
+          <path d="M24 14C28 7.5 36 8.5 34.5 13C33.5 16 27 15.5 24 15Z" fill="#f59e0b" stroke="#fff" strokeWidth="1" />
+          <rect x="10" y="15" width="28" height="7" rx="2" fill={`url(#${gradBodyId})`} stroke="rgba(255,255,255,0.88)" strokeWidth="1.4" />
+          <rect x="12" y="22" width="24" height="18" rx="2.5" fill={`url(#${gradBodyId})`} stroke="rgba(255,255,255,0.85)" strokeWidth="1.4" />
+          <rect x="21.5" y="15" width="5" height="25" fill="#fde68a" opacity="0.9" />
+          <rect x="12" y="28" width="24" height="4.2" fill="#f59e0b" opacity="0.8" />
+          <circle cx="24" cy="14.5" r="2.2" fill="#ffffff" />
+        </g>
+      )}
+
+      {shape === 'bell' && (
+        <g>
+          <circle cx="24" cy="9" r="3" stroke="#fde68a" strokeWidth="1.6" />
+          <path
+            d="M24 11.5C17 11.5 14 17 14 23C14 27 11.5 31 9 33.5H39C36.5 31 34 27 34 23C34 17 31 11.5 24 11.5Z"
+            fill={`url(#${gradBodyId})`}
+            stroke="rgba(255,255,255,0.88)"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path d="M10.5 33.5H37.5" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="24" cy="37.5" r="3.4" fill="#fde68a" stroke="#fff" strokeWidth="1" />
+          <path d="M20 15.5C18 17.5 17 21 17 25" stroke="rgba(255,255,255,0.75)" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+      )}
+
+      {shape === 'lantern' && (
+        <g>
+          <path d="M19 12a5 5 0 0 1 10 0" stroke="#fde68a" strokeWidth="1.7" strokeLinecap="round" />
+          <polygon points="14,17 24,10 34,17" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.1" strokeLinejoin="round" />
+          <polygon points="15,17 33,17 30,36 18,36" fill={`url(#${gradBodyId})`} stroke="rgba(255,255,255,0.88)" strokeWidth="1.4" strokeLinejoin="round" />
+          <rect x="16" y="36" width="16" height="4" rx="1.5" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1" />
+          <circle cx="24" cy="26.5" r="6.5" fill={`url(#${gradCoreId})`} />
+          <circle cx="24" cy="26.5" r="2.6" fill="#fef3c7" />
+        </g>
+      )}
+
+      {shape === 'candy' && (
+        <g>
+          <path
+            d="M19 41V16C19 10.5 23 7 27.5 7C32 7 35 10.5 35 15.5V19"
+            stroke={`url(#${gradBodyId})`}
+            strokeWidth="7.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M19 41V16C19 10.5 23 7 27.5 7C32 7 35 10.5 35 15.5V19"
+            stroke="rgba(255,255,255,0.9)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray="4.5 5.5"
+            fill="none"
+          />
+          <circle cx="27.5" cy="7.5" r="1.4" fill="#ffffff" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -288,6 +397,108 @@ export function CompositionPresetPreview({
         <circle cx={x - 0.6} cy={y - 0.6} r="0.85" fill="#ffffff" />
       </g>
     ));
+
+  if (preset === 'tree') {
+    const sparkles: Array<[number, number, number]> = [
+      [11, 34, 2.5],
+      [28, 31, 2.4],
+      [36, 29, 2.8],
+      [16, 25, 2.6],
+      [32, 21, 2.3],
+      [28, 15, 2.8],
+      [22, 11, 2.0],
+    ];
+    const snowflakes: Array<[number, number, number]> = [
+      [19, 32, 2.6],
+      [25, 23, 2.5],
+      [19, 17, 2.2],
+      [26, 9, 1.8],
+    ];
+    const charms: Array<[number, number, number, string]> = [
+      [14, 33, 1.2, '#f9a8d4'],
+      [23, 33, 1.35, '#fde68a'],
+      [32, 32, 1.2, '#67e8f9'],
+      [21, 27, 1.15, '#d8b4fe'],
+      [29, 25, 1.25, '#fde68a'],
+      [22, 20, 1.1, '#f9a8d4'],
+      [30, 18, 1.15, '#67e8f9'],
+      [25, 12, 1.0, '#fde68a'],
+    ];
+    const renderFourPoint = (x: number, y: number, r: number, key: string) => {
+      const inner = r * 0.28;
+      const d = `M${x} ${y - r} L${x + inner} ${y - inner} L${x + r} ${y} L${x + inner} ${y + inner} L${x} ${y + r} L${x - inner} ${y + inner} L${x - r} ${y} L${x - inner} ${y - inner} Z`;
+      return <path key={key} d={d} fill="#fff7cc" stroke="#f59e0b" strokeWidth="0.22" />;
+    };
+    const renderSnowflake = (x: number, y: number, r: number, key: string) => (
+      <g key={key} stroke="#e0f2fe" strokeWidth="0.7" strokeLinecap="round">
+        <line x1={x} y1={y - r} x2={x} y2={y + r} />
+        <line x1={x - r * 0.86} y1={y - r * 0.5} x2={x + r * 0.86} y2={y + r * 0.5} />
+        <line x1={x - r * 0.86} y1={y + r * 0.5} x2={x + r * 0.86} y2={y - r * 0.5} />
+        <circle cx={x} cy={y} r="0.55" fill="#ffffff" stroke="none" />
+      </g>
+    );
+    return (
+      <svg viewBox="0 0 48 40" className={`${className} gl-icon-3d`} fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id={`${nodeGradId}-spiral-halo`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="38%" stopColor="#fde047" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {/* Festive glowing ornament/bokeh dots along the spiral */}
+        {charms.map(([x, y, r, hex], i) => (
+          <circle key={`d-${i}`} cx={x} cy={y} r={r} fill={hex} fillOpacity={0.78} />
+        ))}
+        {/* Icy winter snowflakes */}
+        {snowflakes.map(([x, y, r], i) => renderSnowflake(x, y, r, `sn-${i}`))}
+        {/* Golden 4-point sparkles */}
+        {sparkles.map(([x, y, r], i) => renderFourPoint(x, y, r, `sp-${i}`))}
+        {/* Upright centered radiant crown starburst peak */}
+        <circle cx="24" cy="5.5" r="6" fill={`url(#${nodeGradId}-spiral-halo)`} />
+        <path
+          d="M24 0 L24.85 4.15 L28.2 2.2 L25.65 5.1 L30 5.5 L25.65 5.9 L28.2 8.8 L24.85 6.85 L24 11 L23.15 6.85 L19.8 8.8 L22.35 5.9 L18 5.5 L22.35 5.1 L19.8 2.2 L23.15 4.15 Z"
+          fill="#fffbeb"
+        />
+        <circle cx="24" cy="5.5" r="1.4" fill="#ffffff" />
+      </svg>
+    );
+  }
+
+  if (preset === 'snowflake') {
+    const rays = [0, 60, 120, 180, 240, 300].map((deg) => {
+      const a = (deg * Math.PI) / 180 - Math.PI / 2;
+      return [24 + Math.cos(a) * 14, 20 + Math.sin(a) * 14];
+    });
+    return (
+      <svg viewBox="0 0 48 40" className={`${className} gl-icon-3d`} fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id={nodeGradId} cx="35%" cy="35%" r="70%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="55%" stopColor="#a5f3fc" />
+            <stop offset="100%" stopColor={color} />
+          </radialGradient>
+        </defs>
+        <polygon
+          points={rays.map((p) => p.join(',')).join(' ')}
+          stroke="rgba(255,255,255,0.52)"
+          strokeWidth="1.2"
+        />
+        {rays.map(([x, y], i) => (
+          <line
+            key={`sf-${i}`}
+            x1="24"
+            y1="20"
+            x2={x}
+            y2={y}
+            stroke="rgba(255,255,255,0.82)"
+            strokeWidth="1.4"
+          />
+        ))}
+        {renderNodes([[24, 20], ...rays], 0)}
+      </svg>
+    );
+  }
 
   if (preset === 'heart') {
     const pts = [

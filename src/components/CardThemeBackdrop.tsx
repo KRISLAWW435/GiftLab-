@@ -300,6 +300,180 @@ export function CardThemeBackdrop({
     );
   }
 
+  if (pattern === 'ny_frost') {
+    return (
+      <>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              `radial-gradient(ellipse 80% 58% at 15% 12%, rgba(224,242,254,0.28) 0%, transparent 62%)`,
+              `radial-gradient(ellipse 72% 54% at 88% 90%, ${accentColor}28 0%, transparent 60%)`,
+            ].join(', '),
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-1.5 rounded-lg' : 'inset-2.5 sm:inset-3 rounded-[18px]'
+          } border`}
+          style={{
+            borderColor: `${borderColor}66`,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.38)',
+          }}
+          aria-hidden="true"
+        />
+        <svg
+          viewBox="0 0 100 100"
+          className={`pointer-events-none absolute right-2 top-2 ${
+            compact ? 'w-11 h-11 opacity-60' : 'w-20 h-20 sm:w-24 sm:h-24 opacity-50'
+          }`}
+          fill="none"
+          aria-hidden="true"
+        >
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <g key={deg} transform={`rotate(${deg} 50 50)`} stroke={badgeColor} strokeWidth="2.4" strokeLinecap="round">
+              <line x1="50" y1="50" x2="50" y2="12" />
+              <polyline points="42,28 50,20 58,28" />
+              <polyline points="44,38 50,32 56,38" />
+            </g>
+          ))}
+        </svg>
+        {!compact && (
+          <div
+            className="pointer-events-none absolute inset-0 opacity-45"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 12% 76%, rgba(255,255,255,0.75) 1.5px, transparent 2px), radial-gradient(circle at 26% 24%, rgba(186,230,253,0.7) 1.2px, transparent 1.8px), radial-gradient(circle at 76% 80%, rgba(255,255,255,0.65) 1.5px, transparent 2px), radial-gradient(circle at 84% 48%, rgba(186,230,253,0.55) 1.2px, transparent 1.8px)',
+            }}
+            aria-hidden="true"
+          />
+        )}
+      </>
+    );
+  }
+
+  if (pattern === 'ny_gold') {
+    return (
+      <>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              `radial-gradient(ellipse 75% 58% at 82% 16%, rgba(251,191,36,0.28) 0%, transparent 60%)`,
+              `radial-gradient(ellipse 68% 55% at 16% 86%, rgba(244,63,94,0.18) 0%, transparent 62%)`,
+            ].join(', '),
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-x-4 top-0 h-px opacity-90"
+          style={{
+            background: `linear-gradient(90deg, transparent, ${badgeColor} 50%, transparent)`,
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-1.5 rounded-lg' : 'inset-2.5 sm:inset-3 rounded-[18px]'
+          } border`}
+          style={{ borderColor: `${borderColor}66` }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-2.5 rounded-md' : 'inset-4 sm:inset-[18px] rounded-[14px]'
+          } border`}
+          style={{ borderColor: `${accentColor}30` }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? '-right-2.5 -top-2.5 opacity-85' : 'right-3 sm:right-5 top-3 sm:top-4 opacity-90'
+          }`}
+          aria-hidden="true"
+        >
+          <StarburstFlare
+            coreColor="#FFFBEB"
+            rayColor={accentColor}
+            reducedMotion={reducedMotion}
+            className={compact ? 'w-12 h-12' : 'w-20 h-20 sm:w-24 sm:h-24'}
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (pattern === 'ny_pine') {
+    return (
+      <>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              `radial-gradient(ellipse 72% 55% at 18% 18%, rgba(16,185,129,0.22) 0%, transparent 62%)`,
+              `radial-gradient(ellipse 68% 54% at 84% 84%, rgba(251,191,36,0.22) 0%, transparent 58%)`,
+            ].join(', '),
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-1.5 rounded-lg' : 'inset-2.5 sm:inset-3 rounded-[18px]'
+          } border`}
+          style={{ borderColor: `${borderColor}55` }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-75"
+          style={{
+            backgroundImage: compact
+              ? 'radial-gradient(circle at 20% 24%, rgba(253,224,71,0.75) 1.5px, transparent 4px), radial-gradient(circle at 82% 28%, rgba(251,191,36,0.65) 1.8px, transparent 5px), radial-gradient(circle at 74% 78%, rgba(254,240,138,0.65) 1.5px, transparent 4px)'
+              : 'radial-gradient(circle at 12% 20%, rgba(253,224,71,0.7) 2px, transparent 6px), radial-gradient(circle at 88% 24%, rgba(251,191,36,0.65) 2.2px, transparent 7px), radial-gradient(circle at 14% 82%, rgba(254,240,138,0.6) 2px, transparent 6px), radial-gradient(circle at 86% 78%, rgba(251,191,36,0.7) 2.2px, transparent 7px), radial-gradient(circle at 50% 10%, rgba(255,251,235,0.65) 1.6px, transparent 5px)',
+          }}
+          aria-hidden="true"
+        />
+      </>
+    );
+  }
+
+  if (pattern === 'ny_snow') {
+    return (
+      <>
+        <div
+          className="pointer-events-none absolute inset-0 opacity-70"
+          style={{
+            background:
+              'radial-gradient(circle at 90% 12%, rgba(147,197,253,0.32), transparent 45%), radial-gradient(circle at 10% 88%, rgba(186,230,253,0.3), transparent 45%)',
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className={`pointer-events-none absolute ${
+            compact ? 'inset-1.5 rounded-lg' : 'inset-2.5 sm:inset-3 rounded-[18px]'
+          } border border-dashed`}
+          style={{ borderColor: `${borderColor}aa` }}
+          aria-hidden="true"
+        />
+        <svg
+          viewBox="0 0 100 100"
+          className={`pointer-events-none absolute right-2 bottom-2 ${
+            compact ? 'w-10 h-10 opacity-45' : 'w-20 h-20 sm:w-24 sm:h-24 opacity-30'
+          }`}
+          fill="none"
+          aria-hidden="true"
+        >
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <g key={deg} transform={`rotate(${deg} 50 50)`} stroke={accentColor} strokeWidth="2.2" strokeLinecap="round">
+              <line x1="50" y1="50" x2="50" y2="14" />
+              <polyline points="43,29 50,22 57,29" />
+            </g>
+          ))}
+        </svg>
+      </>
+    );
+  }
+
   // 'minimal' — Editorial architectural stationery composition
   const inkLine = isLightPaper ? borderColor : accentColor;
   return (

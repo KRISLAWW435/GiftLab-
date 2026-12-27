@@ -13,9 +13,13 @@ export class CameraController {
   private isTransitioning = false;
   private desiredCamPos = DEFAULT_CAM_POS.clone();
   private desiredTarget = DEFAULT_TARGET.clone();
+  private adaptiveCamPos = DEFAULT_CAM_POS.clone();
+  private adaptiveFinaleCamPos = FINALE_CAM_POS.clone();
+  private adaptiveTarget = DEFAULT_TARGET.clone();
   private savedCamPos: THREE.Vector3 | null = null;
   private savedTarget: THREE.Vector3 | null = null;
   private isSoftwareGl: boolean;
+  private cinematicMode = false;
 
   public isUserInteracting = false;
   public timeSinceLastInteraction = 999;
@@ -48,6 +52,7 @@ export class CameraController {
     this.controls.addEventListener('start', () => {
       // Never fight user manual camera movement
       this.isTransitioning = false;
+      this.cinematicMode = false;
       this.isUserInteracting = true;
       this.timeSinceLastInteraction = 0;
       startAzimuth = this.controls.getAzimuthalAngle();
@@ -130,11 +135,27 @@ export class CameraController {
     }
   }
 
+  public setAdaptiveFrame(
+    defaultDistance: number,
+    finaleDistance: number,
+    targetY = 0,
+    snapIfIdle = false,
+  ): void {
+    this.adaptiveCamPos.set(0, 0.35 + targetY * 0.4, defaultDistance);
+    this.adaptiveFinaleCamPos.set(0, 0.25 + targetY * 0.4, finaleDistance);
+    this.adaptiveTarget.set(0, targetY, 0);
+    if (snapIfIdle && !this.isUserInteracting) {
+      this.desiredCamPos.copy(this.adaptiveCamPos);
+      this.desiredTarget.copy(this.adaptiveTarget);
+      this.isTransitioning = true;
+    }
+  }
+
   public setFinaleFrameView(immediate = false): void {
     this.savedCamPos = null;
     this.savedTarget = null;
-    this.desiredCamPos.copy(FINALE_CAM_POS);
-    this.desiredTarget.copy(FINALE_TARGET);
+    this.desiredCamPos.copy(this.adaptiveFinaleCamPos);
+    this.desiredTarget.copy(this.adaptiveTarget);
     if (immediate) {
       this.camera.position.copy(this.desiredCamPos);
       this.controls.target.copy(this.desiredTarget);
@@ -151,26 +172,58 @@ export class CameraController {
     this.desiredCamPos.set(
       0,
       THREE.MathUtils.lerp(0.12, 0.12, ease),
-      THREE.MathUtils.lerp(5.4, 11.2, ease),
+      THREE.MathUtils.lerp(5.4, Math.max(11.2, this.adaptiveCamPos.z), ease),
     );
-    this.desiredTarget.copy(DEFAULT_TARGET);
+    this.desiredTarget.copy(this.adaptiveTarget);
     this.isTransitioning = true;
   }
 
   public setStartFarForIntro(): void {
-    this.camera.position.set(0, 1.4, 18.5);
-    this.controls.target.set(0, 0, 0);
-    this.desiredCamPos.copy(DEFAULT_CAM_POS);
-    this.desiredTarget.copy(DEFAULT_TARGET);
+    this.camera.position.set(0, 1.4, Math.max(18.5, this.adaptiveCamPos.z + 5.5));
+    this.controls.target.copy(this.adaptiveTarget);
+    this.desiredCamPos.copy(this.adaptiveCamPos);
+    this.desiredTarget.copy(this.adaptiveTarget);
     this.isTransitioning = true;
     this.controls.update();
+  }
+
+  public getAdaptiveFinalePose(): { camPos: THREE.Vector3; target: THREE.Vector3 } {
+    return {
+      camPos: this.adaptiveFinaleCamPos,
+      target: this.adaptiveTarget,
+    };
+  }
+
+  public setCinematicPose(
+    camX: number,
+    camY: number,
+    camZ: number,
+    targetX: number,
+    targetY: number,
+    targetZ: number,
+    immediate = false,
+  ): void {
+    this.savedCamPos = null;
+    this.savedTarget = null;
+    this.desiredCamPos.set(camX, camY, camZ);
+    this.desiredTarget.set(targetX, targetY, targetZ);
+    this.cinematicMode = !immediate;
+    if (immediate) {
+      this.camera.position.copy(this.desiredCamPos);
+      this.controls.target.copy(this.desiredTarget);
+      this.isTransitioning = false;
+      this.controls.update();
+    } else {
+      this.isTransitioning = true;
+    }
   }
 
   public resetView(isFinale = false): void {
     this.savedCamPos = null;
     this.savedTarget = null;
-    this.desiredCamPos.copy(isFinale ? FINALE_CAM_POS : DEFAULT_CAM_POS);
-    this.desiredTarget.copy(isFinale ? FINALE_TARGET : DEFAULT_TARGET);
+    this.cinematicMode = false;
+    this.desiredCamPos.copy(isFinale ? this.adaptiveFinaleCamPos : this.adaptiveCamPos);
+    this.desiredTarget.copy(this.adaptiveTarget);
     this.isTransitioning = true;
   }
 
@@ -211,7 +264,7 @@ export class CameraController {
         this.controls.target.copy(this.desiredTarget);
         this.isTransitioning = false;
       } else {
-        const k = 1 - Math.exp(-4.6 * dt);
+        const k = 1 - Math.exp((this.cinematicMode ? -3.1 : -4.6) * dt);
         this.camera.position.lerp(this.desiredCamPos, k);
         this.controls.target.lerp(this.desiredTarget, k);
         if (
@@ -221,6 +274,7 @@ export class CameraController {
           this.camera.position.copy(this.desiredCamPos);
           this.controls.target.copy(this.desiredTarget);
           this.isTransitioning = false;
+          this.cinematicMode = false;
         }
       }
     }

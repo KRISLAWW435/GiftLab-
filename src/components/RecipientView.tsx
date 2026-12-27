@@ -3,11 +3,16 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Crown,
   FastForward,
+  Heart,
   Mail,
   MailOpen,
   Pencil,
+  Snowflake,
   Sparkles,
+  Star,
+  TreePine,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -862,17 +867,17 @@ export function RecipientView({
   const starTextStyle = resolveEffectiveStarTextStyle(activeStar ?? undefined, activeDevice);
   const starFontMeta = resolveMessageFont(starTextStyle.fontId);
   const sansFontMeta = resolveMessageFont('manrope');
-  const cardTheme = resolveCardTheme(project.cardTheme);
+  const cardTheme = resolveCardTheme(project);
   const cardColors = resolveCardColors(project);
-  const hasExplicitCardTheme = Boolean(project.cardTheme || project.cardColors);
+  const hasExplicitCardTheme = Boolean(
+    project.cardTheme || project.cardColors || project.occasion === 'new_year',
+  );
   const isMinimalistTheme = hasExplicitCardTheme && cardTheme.id === 'minimalist';
   const effectiveAlign: Exclude<MessageTextAlign, 'auto'> =
     starTextStyle.textAlign === 'auto'
       ? isMinimalistTheme
         ? 'left'
-        : isPortrait
-          ? 'center'
-          : 'left'
+        : 'center'
       : starTextStyle.textAlign;
   const effectiveBodyPx = Math.min(
     starTextStyle.fontSize + starFontMeta.opticalSizeBoost,
@@ -1531,6 +1536,8 @@ export function RecipientView({
       <Constellation3D
         ref={sceneRef}
         paletteId={project.paletteId}
+        holidayBackdrop={project.holidayBackdrop}
+        occasion={project.occasion}
         globalGlowColor={project.globalGlowColor}
         stars={project.stars}
         connections={project.connections}
@@ -1546,6 +1553,7 @@ export function RecipientView({
         constellationLayout={constellationLayout}
         envelopeSettings={project.envelopeSettings}
         constellationAnimation={project.constellationAnimation ?? 'rotation'}
+        composition={project.composition ?? 'free'}
         startSealed={true}
         onOpenEnvelope={handleOpenEnvelope}
         onBirthComplete={handleBirthComplete}
@@ -1614,7 +1622,19 @@ export function RecipientView({
                 boxShadow: `0 0 28px ${resolvedEnvelope.sealColor ?? globalGlow.hex}`,
               }}
             >
-              <Sparkles className="w-6 h-6 text-[#1E143B]" />
+              {resolvedEnvelope.sealSymbol === 'snowflake' ? (
+                <Snowflake className="w-6 h-6 text-[#1E143B]" />
+              ) : resolvedEnvelope.sealSymbol === 'tree' ? (
+                <TreePine className="w-6 h-6 text-[#1E143B]" />
+              ) : resolvedEnvelope.sealSymbol === 'heart' ? (
+                <Heart className="w-6 h-6 text-[#1E143B]" />
+              ) : resolvedEnvelope.sealSymbol === 'sparkle' ? (
+                <Sparkles className="w-6 h-6 text-[#1E143B]" />
+              ) : resolvedEnvelope.sealSymbol === 'crown' ? (
+                <Crown className="w-6 h-6 text-[#1E143B]" />
+              ) : (
+                <Star className="w-6 h-6 text-[#1E143B]" />
+              )}
             </div>
           </div>
         </div>
@@ -1994,18 +2014,10 @@ export function RecipientView({
         </div>
       )}
 
-      {/* PHASE 3: Sequential Star Story (Swipe + Orientation Adaptive Layout) */}
+      {/* PHASE 3: Sequential Star Story (Clear Background: Star Above, Card Below) */}
       {phase === 'starStory' && activeStar && (
         <div className="pointer-events-none fixed inset-0 z-20 flex flex-col overflow-x-hidden gl-safe-top gl-safe-bottom">
-          {/* Atmospheric readability scrim adapted to portrait vs landscape */}
-          <div
-            className={`pointer-events-none absolute inset-0 ${
-              isPortrait
-                ? 'bg-gradient-to-t from-[#070B1A]/90 via-[#070B1A]/44 to-transparent'
-                : 'bg-gradient-to-l from-[#070B1A]/78 via-[#070B1A]/36 to-transparent'
-            }`}
-            aria-hidden="true"
-          />
+          {/* No dark background scrim — let the animated backdrop shine clearly behind the star and card */}
 
           {/* Compact Top Bar: Exit, Star Progress Indicator, Utility Toggles */}
           <header
@@ -2168,25 +2180,25 @@ export function RecipientView({
             </div>
           )}
 
-          {/* Orientation-adaptive split: Portrait (top 3D / bottom story) vs Landscape (left 3D / right story) */}
+          {/* Vertical Showcase Layout: 3D Star Centered Above, Card Cleanly Below */}
           <div
-            className={`relative z-10 flex-1 min-h-0 overflow-hidden transition-opacity duration-300 ${
+            className={`relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col transition-opacity duration-300 ${
               quickLetterOpen && !editMode ? 'opacity-10 pointer-events-none' : ''
-            } ${
-              isPortrait ? 'flex flex-col' : 'grid grid-cols-[44%_56%]'
             }`}
           >
-            {/* Open 3D Canvas Zone (pointer-events-none so user can independently rotate 3D scene with OrbitControls) */}
+            {/* Open 3D Canvas Zone above the card (pointer-events-none so user can rotate the hero star) */}
             <div
               className={
                 isPortrait
-                  ? 'h-[32vh] min-h-[190px] max-h-[290px] shrink-0 pointer-events-none'
-                  : 'min-h-0 pointer-events-none'
+                  ? 'h-[31vh] min-h-[168px] max-h-[250px] shrink-0 pointer-events-none'
+                  : isCompactLandscape
+                    ? 'h-[28vh] min-h-[120px] max-h-[180px] shrink-0 pointer-events-none'
+                    : 'h-[34vh] min-h-[175px] max-h-[260px] shrink-0 pointer-events-none'
               }
               aria-hidden="true"
             />
 
-            {/* Story / Swipeable Area (pointer-events-auto, isolated from 3D OrbitControls) */}
+            {/* Story / Swipeable Area centered directly underneath the 3D star */}
             <div
               ref={storyRightRef}
               onPointerDown={handleStoryPointerDown}
@@ -2200,12 +2212,12 @@ export function RecipientView({
                 }
               }}
               style={{ touchAction: editMode ? 'none' : 'pan-y' }}
-              className={`relative pointer-events-auto min-h-0 flex flex-col overflow-visible ${
+              className={`relative pointer-events-auto flex-1 min-h-0 flex flex-col overflow-visible items-center text-center justify-between ${
                 isPortrait
-                  ? 'flex-1 px-5 pb-4 pt-4 justify-between items-center text-center'
+                  ? 'px-5 pb-4 pt-2'
                   : isCompactLandscape
-                    ? 'px-6 pb-3 pt-3 justify-between items-start text-left'
-                    : 'px-7 sm:px-10 lg:pr-12 lg:pl-5 pb-5 pt-4 justify-between items-start text-left'
+                    ? 'px-6 pb-2.5 pt-1'
+                    : 'px-6 sm:px-10 pb-5 pt-2'
               }`}
             >
               {/* Animated Story Content inside bounded stage (styled by selected CardTheme + device CardLayout) */}
@@ -2267,7 +2279,7 @@ export function RecipientView({
                   cardLayout.verticalAlign === 'top' ? 'mb-auto' : 'my-auto'
                 } ${
                   cardLayout.customWidthPx ? 'max-w-full' : storyWidthClass
-                } flex flex-col ${isPortrait ? 'mx-auto' : ''} rounded-[26px] ${
+                } flex flex-col mx-auto rounded-[26px] ${
                   hasExplicitCardTheme
                     ? `border ${cardColors.isLightPaper ? '' : 'backdrop-blur-2xl gl-card-holo-rim'}`
                     : ''

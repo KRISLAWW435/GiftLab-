@@ -4,6 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type {
+  CompositionPresetId,
   ConstellationAnimationId,
   ConstellationStar,
   CosmicPaletteId,
@@ -12,6 +13,8 @@ import type {
   EditorInteractionMode,
   EnvelopeSettings,
   GlowColorId,
+  HolidayBackdropId,
+  OccasionId,
   RecipientPhase,
   StarConnection,
   StarPosition3D,
@@ -21,20 +24,30 @@ import {
   GLOW_COLORS,
   buildLegacySequentialConnections,
   computeEnvelopeWorldOffsetY,
+  findTreeCrownStarId,
   resolveEnvelopeEffectiveWorldScale,
   resolveEnvelopeOffsetY,
+  resolveHolidayBackdrop,
   resolveStarGlowHex,
   resolveStarShape,
   resolveViewportDeviceMode,
+  snapPointOntoTreeSpiral,
 } from './paletteConfig';
 import {
+  createBokehOrbTexture,
+  createCrownStarburstTexture,
+  createDiamondSparkleTexture,
   createGlowSpriteTexture,
+  createGoldenSparkleTexture,
   createNebulaCloudTexture,
+  createSnowflakeSpriteTexture,
+  createSoftFlakeTexture,
   createStarFlareTexture,
   createStudioEnvironment,
   detectSoftwareWebGL,
   hasWebGL2Support,
 } from './proceduralAssets';
+import { HolidayBackdrop } from './HolidayBackdrop';
 import { NebulaBackground } from './NebulaBackground';
 import {
   StarNode,
@@ -46,6 +59,7 @@ import { ConstellationLines } from './ConstellationLines';
 import { ParticleField } from './ParticleField';
 import { CameraController } from './CameraController';
 import { EnvelopeProp } from './EnvelopeProp';
+import { ShapeBackdrop } from './ShapeBackdrop';
 
 export interface ConstellationEngineCallbacks {
   onSelectStar?: (starId: string) => void;
@@ -63,6 +77,8 @@ export interface ConstellationEngineCallbacks {
 
 export interface ConstellationSceneState {
   paletteId: CosmicPaletteId;
+  holidayBackdrop?: HolidayBackdropId;
+  occasion?: OccasionId;
   globalGlowColor: GlowColorId;
   stars: ConstellationStar[];
   connections?: StarConnection[];
@@ -80,15 +96,16 @@ export interface ConstellationSceneState {
   constellationLayout?: DeviceConstellationLayout;
   envelopeSettings?: EnvelopeSettings;
   constellationAnimation?: ConstellationAnimationId;
+  composition?: CompositionPresetId;
 }
 
 const _ndc = new THREE.Vector2();
 const _raycaster = new THREE.Raycaster();
 const _dragPlane = new THREE.Plane();
 const _camForward = new THREE.Vector3();
-const _zAxis = new THREE.Vector3(0, 0, 1);
 const _hitPoint = new THREE.Vector3();
 const _worldTmp = new THREE.Vector3();
+const _projTmp = new THREE.Vector3();
 const _heroSlotTmp = new THREE.Vector3();
 const _camLocalTmp = new THREE.Vector3();
 
@@ -239,12 +256,20 @@ export class ConstellationEngine {
 
   private glowTex!: THREE.CanvasTexture;
   private flareTex!: THREE.CanvasTexture;
+  private sparkleTex!: THREE.CanvasTexture;
+  private crownBurstTex!: THREE.CanvasTexture;
+  private snowflakeTex!: THREE.CanvasTexture;
+  private softFlakeTex!: THREE.CanvasTexture;
+  private diamondTex!: THREE.CanvasTexture;
+  private bokehOrbTex!: THREE.CanvasTexture;
   private cloudTex!: THREE.CanvasTexture;
   private sharedStarGeos!: SharedStarGeometries;
 
   private constellationRoot = new THREE.Group();
   private nebula!: NebulaBackground;
+  private holidayBackdrop!: HolidayBackdrop;
   private lines!: ConstellationLines;
+  private shapeBackdrop!: ShapeBackdrop;
   private particles!: ParticleField;
   private cameraCtrl!: CameraController;
   private envelope?: EnvelopeProp;
@@ -271,7 +296,13 @@ export class ConstellationEngine {
 
   private finalRevealPlaying = false;
   private finalRevealElapsed = 0;
-  private readonly finalRevealDuration = 4.35;
+  private finalRevealDuration = 4.35;
+  private crownBurstTriggered = false;
+
+  private shapeRevealPlaying = false;
+  private shapeRevealElapsed = 0;
+  private shapeRevealDuration = 3.4;
+  private shapeRevealBursts = new Set<string>();
 
   private introPlaying = false;
   private introElapsed = 0;
@@ -289,9 +320,10 @@ export class ConstellationEngine {
   private pointerDownPos = { x: 0, y: 0 };
   private isPointerDown = false;
   private dragOffset = new THREE.Vector3();
+  private dragTargetPos = new THREE.Vector3();
+  private hasDragTarget = false;
   private lastDragClientY = 0;
   private wasShiftDragging = false;
-  private dragPlaneUsesWorldZ = true;
   private lastStarDragAt = -10;
 
   private resizeObserver?: ResizeObserver;
@@ -375,11 +407,42 @@ export class ConstellationEngine {
     const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.glowTex = createGlowSpriteTexture(maxAniso);
     this.flareTex = createStarFlareTexture(maxAniso);
+    this.sparkleTex = createGoldenSparkleTexture(maxAniso);
+    this.crownBurstTex = createCrownStarburstTexture(maxAniso);
+    this.snowflakeTex = createSnowflakeSpriteTexture(maxAniso);
+    this.softFlakeTex = createSoftFlakeTexture(maxAniso);
+    this.diamondTex = createDiamondSparkleTexture(maxAniso);
+    this.bokehOrbTex = createBokehOrbTexture(maxAniso);
     this.cloudTex = createNebulaCloudTexture(maxAniso);
     this.sharedStarGeos = createSharedStarGeometries();
 
     this.nebula = new NebulaBackground(palette, this.cloudTex);
     this.scene.add(this.nebula.group);
+
+    this.holidayBackdrop = new HolidayBackdrop(
+      {
+        glow: this.glowTex,
+        cloud: this.cloudTex,
+        snowflake: this.snowflakeTex,
+        softFlake: this.softFlakeTex,
+        diamond: this.diamondTex,
+        bokehOrb: this.bokehOrbTex,
+      },
+      this.state.lowPerformance || this.isSoftwareGl,
+    );
+    this.scene.add(this.holidayBackdrop.group);
+    const initialBackdrop = resolveHolidayBackdrop(this.state);
+    this.holidayBackdrop.setBackdrop(initialBackdrop);
+    this.nebula.group.visible = initialBackdrop === 'none';
+
+    this.shapeBackdrop = new ShapeBackdrop(
+      this.glowTex,
+      this.sparkleTex,
+      this.crownBurstTex,
+      this.snowflakeTex,
+      this.diamondTex,
+    );
+    this.constellationRoot.add(this.shapeBackdrop.group);
 
     this.lines = new ConstellationLines(palette.lineTint, this.glowTex);
     this.constellationRoot.add(this.lines.group);
@@ -441,6 +504,8 @@ export class ConstellationEngine {
       this.renderer.compile(this.scene, this.camera);
     }
 
+    this.recomputeAdaptiveCameraFrame(false);
+
     if (startSealed) {
       this.enterSealedState();
     } else if (playIntroOnStart && !this.state.reducedMotion) {
@@ -448,33 +513,231 @@ export class ConstellationEngine {
     }
   }
 
-  private getHeroShowcaseSlot(out: THREE.Vector3): { scale: number; isPortrait: boolean } {
+  /** Computes responsive camera distance & target so the full constellation fits cleanly on phone & desktop screens */
+  private recomputeAdaptiveCameraFrame(snapIfIdle = false): void {
+    if (!this.cameraCtrl || this.state.stars.length === 0) return;
     const width = Math.max(1, this.container.clientWidth || window.innerWidth);
     const height = Math.max(1, this.container.clientHeight || window.innerHeight);
     const aspect = width / height;
+    const isPortrait = aspect < 0.85;
+    const vFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const tanHalfV = Math.tan(vFov * 0.5);
+    const tanHalfH = tanHalfV * aspect;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+
+    for (const s of this.state.stars) {
+      const p = s.position;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+
+    if (!Number.isFinite(minX)) return;
+
+    // Tighter, more majestic framing for the spiral tree so it fills the screen prominently after the pull-back
+    const isTree = this.state.composition === 'tree';
+    const padX = isTree ? (isPortrait ? 0.62 : 0.68) : isPortrait ? 1.05 : 1.1;
+    const padY = isTree ? (isPortrait ? 0.78 : 0.62) : 1.1;
+    const halfW = Math.max(1.5, (maxX - minX) * 0.5 + padX);
+    const halfH = Math.max(1.5, (maxY - minY) * 0.5 + padY);
+    const halfD = Math.max(0.5, (maxZ - minZ) * 0.5);
+    const centerY = (minY + maxY) * 0.5;
+
+    const widthFill = isTree ? (isPortrait ? 0.9 : 0.84) : isPortrait ? 0.82 : 0.72;
+    const heightFill = isTree ? (isPortrait ? 0.78 : 0.88) : isPortrait ? 0.68 : 0.76;
+
+    const distForW = halfW / Math.max(0.18, tanHalfH * widthFill);
+    const distForH = halfH / Math.max(0.22, tanHalfV * heightFill);
+    const minFit = isTree ? 8.2 : 10.6;
+    const fitDist = THREE.MathUtils.clamp(Math.max(distForW, distForH) + halfD * 0.85, minFit, 29);
+    const finaleDist = isTree
+      ? THREE.MathUtils.clamp(fitDist * 0.96, 8.2, 26)
+      : THREE.MathUtils.clamp(fitDist * (isPortrait ? 1.08 : 1.06), 12.2, 32);
+
+    const targetY = isTree ? centerY * 0.35 + 0.08 : centerY * 0.55;
+    this.cameraCtrl.setAdaptiveFrame(fitDist, finaleDist, targetY, snapIfIdle);
+  }
+
+  private computeRevealDelayForStar(starId: string, idx: number, total: number): number {
+    const comp = this.state.composition ?? 'free';
+    const node = this.starNodes.get(starId);
+    if (!node || total <= 1) return 0;
+
+    if (comp === 'tree') {
+      // Follow the climbing golden spiral slowly bottom -> top; crown main star ignites right as the close-up camera reaches the peak!
+      const crownId = findTreeCrownStarId(this.state.stars);
+      if (starId === crownId) return 0.65;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const s of this.state.stars) {
+        if (s.id === crownId) continue;
+        if (s.position.y < minY) minY = s.position.y;
+        if (s.position.y > maxY) maxY = s.position.y;
+      }
+      const span = Math.max(0.01, maxY - minY);
+      const frac = THREE.MathUtils.clamp((node.homePosition.y - minY) / span, 0, 1);
+      return 0.05 + frac * 0.52;
+    }
+
+    if (comp === 'snowflake' || comp === 'flower') {
+      // Center hub star first, then outer rays/petals burst outward!
+      const r = Math.hypot(node.homePosition.x, node.homePosition.y);
+      let maxR = 0.01;
+      for (const s of this.state.stars) {
+        const sr = Math.hypot(s.position.x, s.position.y);
+        if (sr > maxR) maxR = sr;
+      }
+      if (r < 0.65) return 0;
+      return comp === 'snowflake'
+        ? 0.22 + (r / maxR) * 0.34
+        : 0.16 + ((idx % total) / total) * 0.42;
+    }
+
+    if (comp === 'heart') {
+      // Bottom tip lights first -> both symmetric sides sweep upward together!
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const s of this.state.stars) {
+        if (s.position.y < minY) minY = s.position.y;
+        if (s.position.y > maxY) maxY = s.position.y;
+      }
+      const span = Math.max(0.01, maxY - minY);
+      return THREE.MathUtils.clamp((node.homePosition.y - minY) / span, 0, 1) * 0.54;
+    }
+
+    return (idx / Math.max(1, total - 1)) * 0.56;
+  }
+
+  /** Computes the silky 3-act cinema camera move for the spiral tree: close bottom -> ascend to crown close-up -> pull back to full tree */
+  private updateTreeCinematicCamera(pRaw: number, immediate = false): void {
+    if (this.state.stars.length === 0) return;
+    const p = THREE.MathUtils.clamp(pRaw, 0, 1);
+    const { camPos: fullCam, target: fullTarget } = this.cameraCtrl.getAdaptiveFinalePose();
+
+    let crownStar = this.state.stars[0];
+    let minY = Infinity;
+    for (const s of this.state.stars) {
+      if (s.position.y > crownStar.position.y) crownStar = s;
+      if (s.position.y < minY) minY = s.position.y;
+    }
+    const baseY = THREE.MathUtils.lerp(minY, crownStar.position.y, 0.14);
+    const peakY = crownStar.position.y;
+    const cx = crownStar.position.x;
+    const cz = crownStar.position.z;
+
+    const fullZ = fullCam.z;
+    const closeBaseZ = THREE.MathUtils.clamp(fullZ * 0.56, 6.2, 11.4);
+    const closeCrownZ = THREE.MathUtils.clamp(fullZ * 0.46, 5.4, 9.6);
+
+    const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+    const easeInOutCubic = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    if (p < 0.66) {
+      // Act 1: Gently climb from the wide glowing base up along the spiral toward the crown star
+      const u = easeInOutSine(p / 0.66);
+      const tY = THREE.MathUtils.lerp(baseY, peakY - 0.12, u);
+      const swayX = cx + Math.sin(u * Math.PI) * 0.68;
+      const cZ = THREE.MathUtils.lerp(closeBaseZ, closeCrownZ, u);
+      this.cameraCtrl.setCinematicPose(swayX, tY - 0.12, cz + cZ, cx, tY, cz, immediate);
+    } else if (p < 0.8) {
+      // Act 2: Intimate hero beat hovering close to the radiant upright crown star as it bursts to life
+      const u = easeInOutSine((p - 0.66) / 0.14);
+      const tY = THREE.MathUtils.lerp(peakY - 0.12, peakY - 0.04, u);
+      const cZ = THREE.MathUtils.lerp(closeCrownZ, closeCrownZ * 0.96, u);
+      this.cameraCtrl.setCinematicPose(cx, tY + 0.05, cz + cZ, cx, tY, cz, immediate);
+    } else {
+      // Act 3: Smooth crane pull-back unveiling the complete sparkling Christmas tree
+      const u = easeInOutCubic((p - 0.8) / 0.2);
+      const camX = THREE.MathUtils.lerp(cx, fullCam.x, u);
+      const camY = THREE.MathUtils.lerp(peakY + 0.01, fullCam.y, u);
+      const camZ = THREE.MathUtils.lerp(cz + closeCrownZ * 0.96, fullCam.z, u);
+      const tarX = THREE.MathUtils.lerp(cx, fullTarget.x, u);
+      const tarY = THREE.MathUtils.lerp(peakY - 0.04, fullTarget.y, u);
+      const tarZ = THREE.MathUtils.lerp(cz, fullTarget.z, u);
+      this.cameraCtrl.setCinematicPose(camX, camY, camZ, tarX, tarY, tarZ, immediate);
+    }
+  }
+
+  /** Plays the signature per-shape appearance animation (great for editor preview button!) */
+  public playShapeReveal(): void {
+    if (!this.renderer || this.isDisposed) return;
+    this.recomputeAdaptiveCameraFrame(false);
+    if (this.state.reducedMotion) {
+      for (const node of this.starNodes.values()) node.snapReveal(1);
+      this.lines.setRevealProgress(1);
+      this.shapeBackdrop.setRevealProgress(1);
+      this.cameraCtrl.resetView(true);
+      return;
+    }
+    const isTree = this.state.composition === 'tree';
+    this.sealedMode = false;
+    this.birthPlaying = false;
+    this.finalRevealPlaying = false;
+    this.introPlaying = false;
+    this.shapeRevealPlaying = true;
+    this.shapeRevealElapsed = 0;
+    this.shapeRevealBursts.clear();
+    // Slower, luxurious cinematic pacing for the ascending spiral tree
+    this.shapeRevealDuration = isTree ? 7.4 : 3.6;
+
+    const crownId = isTree ? findTreeCrownStarId(this.state.stars) : null;
+    for (const [id, node] of this.starNodes.entries()) {
+      node.setInteractionState({
+        crownStar: id === crownId,
+        onTree: isTree && id !== crownId,
+        finale: true,
+        storyHero: false,
+        storyBackground: false,
+      });
+      node.snapRevealZero();
+    }
+    this.lines.setFinaleHighlight(true);
+    this.lines.setRevealProgress(0);
+    this.shapeBackdrop.sync(this.state.composition, this.state.stars, true);
+    this.shapeBackdrop.setRevealProgress(0);
+    this.constellationRoot.rotation.y = 0;
+    if (isTree) {
+      this.updateTreeCinematicCamera(0, true);
+    } else {
+      this.cameraCtrl.resetView(true);
+    }
+  }
+
+  private getHeroShowcaseSlot(out: THREE.Vector3): { scale: number; isPortrait: boolean } {
+    const width = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const height = Math.max(1, this.container.clientHeight || window.innerHeight);
     const isPortrait = height > width || width < 540;
     const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const tanHalf = Math.tan(fovRad * 0.5);
 
     let localX = 0;
     let localY = 0;
-    let d = 5.1;
-    let scale = 1.8;
+    let d = 5.6;
+    let scale = 1.5;
 
     if (isPortrait) {
-      // Portrait phone/tablet: 3D star positioned in upper ~26% above story illustration & text
+      // Portrait phone/tablet: 3D star centered cleanly above story card
       d = 5.8;
       const halfH = d * tanHalf;
-      localY = halfH * 0.48;
-      scale = width < 440 ? 1.2 : 1.36;
+      localY = halfH * 0.49;
+      scale = width < 440 ? 1.18 : 1.34;
     } else {
-      // Landscape (wide phones, tablets, desktop): left ~44% area
-      d = 5.1;
+      // Landscape desktop/tablet: 3D star centered cleanly above the card below
+      d = 5.6;
       const halfH = d * tanHalf;
-      const halfW = halfH * aspect;
-      localX = -halfW * 0.54;
-      localY = height < 520 ? 0.02 : 0.08;
-      scale = height < 520 ? 1.3 : width < 1024 ? 1.52 : 1.82;
+      localX = 0;
+      localY = height < 520 ? halfH * 0.46 : halfH * 0.50;
+      scale = height < 520 ? 1.12 : width < 1024 ? 1.34 : 1.48;
     }
 
     this.camera.updateMatrixWorld();
@@ -512,6 +775,7 @@ export class ConstellationEngine {
     this.syncEnvelopeScale(this.state);
     this.envelope?.resetSealed();
     this.lines.setRevealProgress(0);
+    this.shapeBackdrop.sync(this.state.composition, this.state.stars, false);
     for (const node of this.starNodes.values()) {
       node.clearTargetPosition();
       node.snapRevealZero();
@@ -624,34 +888,54 @@ export class ConstellationEngine {
       return;
     }
 
+    const isTree = this.state.composition === 'tree';
     this.sealedMode = false;
     this.birthPlaying = false;
     this.introPlaying = false;
+    this.shapeRevealPlaying = false;
     this.finalRevealPlaying = true;
     this.finalRevealElapsed = 0;
+    this.finalRevealDuration = isTree ? 8.2 : 4.35;
+    this.crownBurstTriggered = false;
+    this.shapeRevealBursts.clear();
     this.constellationRoot.rotation.y = 0;
 
-    for (const node of this.starNodes.values()) {
+    this.recomputeAdaptiveCameraFrame(false);
+    const crownId = isTree ? findTreeCrownStarId(this.state.stars) : null;
+
+    for (const [id, node] of this.starNodes.entries()) {
       node.setInteractionState({
         storyHero: false,
         storyBackground: false,
         finale: true,
+        crownStar: id === crownId,
+        onTree: isTree && id !== crownId,
       });
       node.setTargetPosition(
         node.homePosition.x,
         node.homePosition.y,
         node.homePosition.z,
-        false,
+        isTree,
       );
-      node.setReveal(1);
-      node.triggerPulse();
+      if (isTree) {
+        node.snapRevealZero();
+      } else {
+        node.setReveal(0.15);
+      }
+      if (!isTree) node.triggerPulse();
     }
 
     this.envelope?.startFinaleAppear();
     this.lines.setRevealProgress(0);
     this.lines.setFinaleHighlight(true);
+    this.shapeBackdrop.sync(this.state.composition, this.state.stars, true);
+    this.shapeBackdrop.setRevealProgress(0);
     this.particles.setFinaleActive(true);
-    this.cameraCtrl.setFinaleFrameView(false);
+    if (isTree) {
+      this.updateTreeCinematicCamera(0, true);
+    } else {
+      this.cameraCtrl.setFinaleFrameView(false);
+    }
     this.cameraCtrl.setOrbitEnabled(false);
   }
 
@@ -662,11 +946,15 @@ export class ConstellationEngine {
     this.birthPlaying = false;
     this.envelope?.hideImmediately();
 
-    for (const node of this.starNodes.values()) {
+    const isTree = this.state.composition === 'tree';
+    const crownId = isTree ? findTreeCrownStarId(this.state.stars) : null;
+    for (const [id, node] of this.starNodes.entries()) {
       node.setInteractionState({
         storyHero: false,
         storyBackground: false,
         finale: true,
+        crownStar: id === crownId,
+        onTree: isTree && id !== crownId,
       });
       node.setTargetPosition(
         node.homePosition.x,
@@ -679,6 +967,8 @@ export class ConstellationEngine {
     this.refreshLinesFromNodes();
     this.lines.setRevealProgress(1);
     this.lines.setFinaleHighlight(true);
+    this.shapeBackdrop.sync(this.state.composition, this.state.stars, true);
+    this.shapeBackdrop.setRevealProgress(1);
     this.particles.setFinaleActive(true);
     this.cameraCtrl.setFinaleFrameView(true);
     this.cameraCtrl.setOrbitEnabled(true);
@@ -732,12 +1022,18 @@ export class ConstellationEngine {
 
     if (
       prev.paletteId !== next.paletteId ||
+      prev.holidayBackdrop !== next.holidayBackdrop ||
+      prev.occasion !== next.occasion ||
       prev.globalGlowColor !== next.globalGlowColor ||
       prev.envelopeSettings?.envelopeColor !== next.envelopeSettings?.envelopeColor ||
-      prev.envelopeSettings?.sealColor !== next.envelopeSettings?.sealColor
+      prev.envelopeSettings?.sealColor !== next.envelopeSettings?.sealColor ||
+      prev.envelopeSettings?.sealSymbol !== next.envelopeSettings?.sealSymbol
     ) {
       const palette = COSMIC_PALETTES[next.paletteId];
       const glowCfg = GLOW_COLORS[next.globalGlowColor];
+      const activeBackdrop = resolveHolidayBackdrop(next);
+      this.holidayBackdrop.setBackdrop(activeBackdrop);
+      this.nebula.group.visible = activeBackdrop === 'none';
       this.scene.fog = new THREE.FogExp2(palette.fogColor, 0.011);
       this.nebula.setPalette(palette);
       this.lines.setTint(palette.lineTint);
@@ -876,12 +1172,14 @@ export class ConstellationEngine {
           this.enterSealedState();
         }
         this.lines.setFinaleHighlight(false);
+        this.shapeBackdrop.sync(state.composition, state.stars, false);
         this.particles.setFinaleActive(false);
         return;
       }
 
       if (rPhase === 'birthing') {
         this.sealedMode = false;
+        this.shapeBackdrop.sync(state.composition, state.stars, false);
         this.cameraCtrl.setOrbitEnabled(false);
         return;
       }
@@ -942,6 +1240,7 @@ export class ConstellationEngine {
 
         this.lines.setFinaleHighlight(false);
         this.lines.setRevealProgress(0);
+        this.shapeBackdrop.sync(state.composition, state.stars, false);
         this.particles.setFinaleActive(false);
         this.cameraCtrl.setOrbitEnabled(true);
         return;
@@ -950,6 +1249,7 @@ export class ConstellationEngine {
       if (rPhase === 'finalReveal') {
         this.sealedMode = false;
         this.birthPlaying = false;
+        this.shapeBackdrop.sync(state.composition, state.stars, true);
         this.cameraCtrl.setOrbitEnabled(false);
         return;
       }
@@ -959,6 +1259,8 @@ export class ConstellationEngine {
         this.birthPlaying = false;
         this.finalRevealPlaying = false;
 
+        const isTree = state.composition === 'tree';
+        const constellationCrownId = isTree ? findTreeCrownStarId(state.stars) : null;
         for (const [id, node] of this.starNodes.entries()) {
           node.setInteractionState({
             hovered: this.hoveredStarId === id,
@@ -966,6 +1268,8 @@ export class ConstellationEngine {
             visited: true,
             finale: true,
             pendingLink: false,
+            crownStar: id === constellationCrownId,
+            onTree: isTree && id !== constellationCrownId,
             storyHero: false,
             storyBackground: false,
           });
@@ -980,6 +1284,8 @@ export class ConstellationEngine {
         this.lines.setSelectedConnection(null);
         this.lines.setFinaleHighlight(true);
         this.lines.setRevealProgress(1);
+        this.shapeBackdrop.sync(state.composition, state.stars, true);
+        this.shapeBackdrop.setRevealProgress(1);
         this.particles.setFinaleActive(true);
         this.cameraCtrl.setOrbitEnabled(true);
         return;
@@ -987,6 +1293,10 @@ export class ConstellationEngine {
     }
 
     // Editor mode
+    this.recomputeAdaptiveCameraFrame(false);
+    const isEditorTree = state.composition === 'tree';
+    const editorCrownId = isEditorTree ? findTreeCrownStarId(state.stars) : null;
+
     for (const [id, node] of this.starNodes.entries()) {
       node.setInteractionState({
         hovered: this.hoveredStarId === id,
@@ -995,15 +1305,23 @@ export class ConstellationEngine {
         visited: visitedSet.has(id),
         finale: state.finaleActive,
         pendingLink: state.pendingLinkStarId === id,
+        crownStar: id === editorCrownId,
+        onTree: isEditorTree && id !== editorCrownId,
         storyHero: false,
         storyBackground: false,
       });
-      node.setReveal(1);
+      if (!this.shapeRevealPlaying) {
+        node.setReveal(1);
+      }
     }
 
     this.lines.setSelectedConnection(state.selectedConnectionId ?? null);
     this.lines.setFinaleHighlight(state.finaleActive);
     this.lines.setRevealProgress(1);
+    this.shapeBackdrop.sync(state.composition, state.stars, true);
+    if (!this.shapeRevealPlaying) {
+      this.shapeBackdrop.setRevealProgress(1);
+    }
     this.particles.setFinaleActive(state.finaleActive);
 
     const isArrangeMode = state.interactionMode === 'arrange';
@@ -1022,12 +1340,11 @@ export class ConstellationEngine {
     clientX: number,
     clientY: number,
   ): void {
+    // Always drag parallel to the camera view plane so stars follow the cursor 1:1 from ANY angle
     this.camera.getWorldDirection(_camForward);
-    this.dragPlaneUsesWorldZ = Math.abs(_camForward.z) >= 0.25;
-    const planeNormal = this.dragPlaneUsesWorldZ ? _zAxis : _camForward;
     this.constellationRoot.updateMatrixWorld();
     node.group.getWorldPosition(_worldTmp);
-    _dragPlane.setFromNormalAndCoplanarPoint(planeNormal, _worldTmp);
+    _dragPlane.setFromNormalAndCoplanarPoint(_camForward, _worldTmp);
 
     this.updateNdc(clientX, clientY);
     _raycaster.setFromCamera(_ndc, this.camera);
@@ -1036,6 +1353,8 @@ export class ConstellationEngine {
     } else {
       this.dragOffset.set(0, 0, 0);
     }
+    this.dragTargetPos.copy(node.group.position);
+    this.hasDragTarget = true;
   }
 
   private roundPosition(pos: THREE.Vector3): StarPosition3D {
@@ -1069,8 +1388,13 @@ export class ConstellationEngine {
       }
 
       if (commit && node) {
+        if (this.hasDragTarget) {
+          node.group.position.copy(this.dragTargetPos);
+          this.refreshLinesFromNodes();
+        }
         this.callbacks.onMoveStar?.(movedId, this.roundPosition(node.group.position));
       }
+      this.hasDragTarget = false;
       this.lastStarDragAt = this.elapsed;
       this.callbacks.onDragEnd?.();
       this.cameraCtrl.setControlsEnabled(true);
@@ -1108,7 +1432,8 @@ export class ConstellationEngine {
         !this.birthPlaying &&
         !this.finalRevealPlaying
       ) {
-        const hitId = this.pickStar(e.clientX, e.clientY);
+        const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+        const hitId = this.pickStar(e.clientX, e.clientY, isTouch);
         if (hitId) {
           const node = this.starNodes.get(hitId);
           if (node) {
@@ -1154,15 +1479,16 @@ export class ConstellationEngine {
           this.wasShiftDragging = true;
           canvas.style.cursor = 'ns-resize';
 
-          node.group.position.z = THREE.MathUtils.clamp(
-            node.group.position.z - dy * 0.024,
+          const nextZ = THREE.MathUtils.clamp(
+            this.dragTargetPos.z - dy * 0.024,
             -5.5,
             5.5,
           );
-          this.refreshLinesFromNodes();
+          this.dragTargetPos.z = nextZ;
+          this.hasDragTarget = true;
           this.callbacks.onDragStar?.(
             this.draggingStarId,
-            this.roundPosition(node.group.position),
+            this.roundPosition(this.dragTargetPos),
             true,
           );
           return;
@@ -1176,7 +1502,7 @@ export class ConstellationEngine {
           this.syncDragPlane(node, e.clientX, e.clientY);
           this.callbacks.onDragStar?.(
             this.draggingStarId,
-            this.roundPosition(node.group.position),
+            this.roundPosition(this.dragTargetPos),
             false,
           );
           return;
@@ -1190,16 +1516,24 @@ export class ConstellationEngine {
           this.constellationRoot.worldToLocal(_hitPoint);
           const clampedX = THREE.MathUtils.clamp(_hitPoint.x, -8.5, 8.5);
           const clampedY = THREE.MathUtils.clamp(_hitPoint.y, -5.5, 5.5);
-          const nextZ = this.dragPlaneUsesWorldZ
-            ? node.group.position.z
-            : THREE.MathUtils.clamp(_hitPoint.z, -5.5, 5.5);
+          const nextZ = THREE.MathUtils.clamp(_hitPoint.z, -5.5, 5.5);
 
-          node.group.position.set(clampedX, clampedY, nextZ);
+          if (this.state.composition === 'tree') {
+            const crownId = findTreeCrownStarId(this.state.stars);
+            const isCrown = this.draggingStarId === crownId;
+            const snapped = snapPointOntoTreeSpiral(
+              { x: clampedX, y: clampedY, z: nextZ },
+              isCrown,
+            );
+            this.dragTargetPos.set(snapped.x, snapped.y, snapped.z);
+          } else {
+            this.dragTargetPos.set(clampedX, clampedY, nextZ);
+          }
+          this.hasDragTarget = true;
           this.lastStarDragAt = this.elapsed;
-          this.refreshLinesFromNodes();
           this.callbacks.onDragStar?.(
             this.draggingStarId,
-            this.roundPosition(node.group.position),
+            this.roundPosition(this.dragTargetPos),
             false,
           );
         }
@@ -1389,7 +1723,7 @@ export class ConstellationEngine {
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   }
 
-  private pickStar(clientX: number, clientY: number): string | null {
+  private pickStar(clientX: number, clientY: number, isTouch = false): string | null {
     this.updateNdc(clientX, clientY);
     _raycaster.setFromCamera(_ndc, this.camera);
     const targets: THREE.Object3D[] = [];
@@ -1400,7 +1734,28 @@ export class ConstellationEngine {
     if (hits.length > 0) {
       return (hits[0].object.userData.starId as string) ?? null;
     }
-    return null;
+
+    // Hybrid magnetic screen-space fallback so kids never miss a moving or small star by a few pixels
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const maxPx = isTouch ? 48 : 34;
+    let bestId: string | null = null;
+    let bestDist = maxPx;
+    this.constellationRoot.updateMatrixWorld();
+
+    for (const [id, node] of this.starNodes.entries()) {
+      if (!node.group.visible) continue;
+      node.group.getWorldPosition(_projTmp);
+      _projTmp.project(this.camera);
+      if (_projTmp.z < -1 || _projTmp.z > 1) continue;
+      const sx = rect.left + (_projTmp.x * 0.5 + 0.5) * rect.width;
+      const sy = rect.top + (-_projTmp.y * 0.5 + 0.5) * rect.height;
+      const dist = Math.hypot(clientX - sx, clientY - sy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestId = id;
+      }
+    }
+    return bestId;
   }
 
   private pickConnection(clientX: number, clientY: number): string | null {
@@ -1435,6 +1790,10 @@ export class ConstellationEngine {
     if (this.sealedMode || this.state.recipientPhase === 'sealed') {
       this.syncEnvelopeScale(this.state);
     }
+    this.recomputeAdaptiveCameraFrame(
+      this.state.interactionMode !== 'recipient' ||
+        this.state.recipientPhase === 'constellation',
+    );
     if (this.state.interactionMode === 'recipient' && this.state.recipientPhase === 'starStory') {
       this.applySceneState(this.state);
     }
@@ -1575,21 +1934,102 @@ export class ConstellationEngine {
         this.callbacks.onBirthComplete?.();
         this.callbacks.onIntroComplete?.();
       }
+    } else if (this.shapeRevealPlaying) {
+      this.shapeRevealElapsed += dt;
+      const p = Math.min(1, this.shapeRevealElapsed / this.shapeRevealDuration);
+      const total = Math.max(1, this.orderedStarIds.length);
+      const isTree = this.state.composition === 'tree';
+      const crownId = isTree ? findTreeCrownStarId(this.state.stars) : null;
+
+      this.orderedStarIds.forEach((id, idx) => {
+        const node = this.starNodes.get(id);
+        if (!node) return;
+        const startAt = this.computeRevealDelayForStar(id, idx, total);
+        const fadeSpan = isTree ? 0.16 : 0.22;
+        const starP = THREE.MathUtils.clamp((p - startAt) / fadeSpan, 0, 1);
+        node.setReveal(starP);
+
+        if (starP > 0.14 && !this.shapeRevealBursts.has(id)) {
+          this.shapeRevealBursts.add(id);
+          node.triggerPulse();
+          if (id === crownId || (this.state.composition === 'snowflake' && idx === 0)) {
+            _worldTmp.copy(node.group.position);
+            this.constellationRoot.localToWorld(_worldTmp);
+            this.birthBurst.trigger(_worldTmp, '#fde68a', '#ffffff');
+          }
+        }
+      });
+
+      const lineP = THREE.MathUtils.clamp((p - 0.18) / 0.62, 0, 1);
+      this.lines.setRevealProgress(lineP);
+      // Spiral climbs smoothly across 0 -> 0.78 so crown starburst peaks right during the close-up hero beat
+      this.shapeBackdrop.setRevealProgress(
+        isTree ? THREE.MathUtils.clamp(p / 0.78, 0, 1) : THREE.MathUtils.clamp(p / 0.96, 0, 1),
+      );
+      if (isTree) {
+        this.updateTreeCinematicCamera(p, false);
+      }
+
+      if (p >= 1) {
+        this.shapeRevealPlaying = false;
+        this.lines.setRevealProgress(1);
+        this.shapeBackdrop.setRevealProgress(1);
+        for (const node of this.starNodes.values()) node.setReveal(1);
+        if (isTree) {
+          this.cameraCtrl.resetView(true);
+        }
+      }
     } else if (this.finalRevealPlaying) {
       this.finalRevealElapsed += dt;
+      const isTree = this.state.composition === 'tree';
+      const showDuration = isTree ? 6.4 : 2.25;
+      const fp = THREE.MathUtils.clamp(this.finalRevealElapsed / showDuration, 0, 1);
+      const total = Math.max(1, this.orderedStarIds.length);
+      const crownId = isTree ? findTreeCrownStarId(this.state.stars) : null;
 
-      // 0.35s .. 2.15s: draw constellation connections progressively
+      // Light up stars smoothly along the ascending spiral -> crown burst!
+      this.orderedStarIds.forEach((id, idx) => {
+        const node = this.starNodes.get(id);
+        if (!node) return;
+        const startAt = this.computeRevealDelayForStar(id, idx, total);
+        const fadeSpan = isTree ? 0.16 : 0.24;
+        const starP = THREE.MathUtils.clamp((fp - startAt) / fadeSpan, 0, 1);
+        node.setReveal(isTree ? starP : id === crownId ? starP : Math.max(0.15, starP));
+        if (id === crownId && starP > 0.15 && !this.crownBurstTriggered) {
+          this.crownBurstTriggered = true;
+          node.triggerPulse();
+          _worldTmp.copy(node.homePosition);
+          this.constellationRoot.localToWorld(_worldTmp);
+          this.birthBurst.trigger(_worldTmp, '#fde68a', '#ffffff');
+        } else if (isTree && starP > 0.15 && !this.shapeRevealBursts.has(id)) {
+          this.shapeRevealBursts.add(id);
+          node.triggerPulse();
+        }
+      });
+
       const lineP = THREE.MathUtils.clamp((this.finalRevealElapsed - 0.35) / 1.8, 0, 1);
       this.lines.setRevealProgress(lineP);
+      this.shapeBackdrop.setRevealProgress(
+        isTree
+          ? THREE.MathUtils.clamp(this.finalRevealElapsed / (showDuration * 0.8), 0, 1)
+          : THREE.MathUtils.clamp(this.finalRevealElapsed / 2.45, 0, 1),
+      );
 
-      // 1.65s .. 4.35s: envelope reappears in lower foreground, opens flap & glows before letter emerges
-      const envSec = Math.max(0, this.finalRevealElapsed - 1.65);
+      if (isTree) {
+        this.updateTreeCinematicCamera(fp, false);
+      }
+
+      // Envelope reappears gently AFTER the camera finishes revealing the full glowing tree
+      const envDelay = isTree ? 5.2 : 1.65;
+      const envSec = Math.max(0, this.finalRevealElapsed - envDelay);
       this.envelope?.update(this.elapsed, dt, envSec, this.state.reducedMotion);
 
       if (this.finalRevealElapsed >= this.finalRevealDuration) {
         this.finalRevealPlaying = false;
         this.envelope?.hideImmediately();
         this.lines.setRevealProgress(1);
+        this.shapeBackdrop.setRevealProgress(1);
+        for (const node of this.starNodes.values()) node.setReveal(1);
         this.cameraCtrl.setOrbitEnabled(true);
         this.callbacks.onFinalRevealComplete?.();
       }
@@ -1626,6 +2066,7 @@ export class ConstellationEngine {
       !this.state.reducedMotion &&
       !this.sealedMode &&
       !this.birthPlaying &&
+      !this.shapeRevealPlaying &&
       !this.finalRevealPlaying &&
       (this.state.interactionMode !== 'recipient' ||
         this.state.recipientPhase === 'constellation');
@@ -1650,7 +2091,7 @@ export class ConstellationEngine {
       this.constellationRoot.rotation.y += this.currentSpinSpeed * dt;
     } else {
       this.currentSpinSpeed = 0;
-      if (this.sealedMode || this.birthPlaying || this.finalRevealPlaying) {
+      if (this.sealedMode || this.birthPlaying || this.shapeRevealPlaying || this.finalRevealPlaying) {
         this.constellationRoot.rotation.y = 0;
       } else if (isRecipientStoryView || animMode !== 'rotation') {
         // Shortest-angle smooth reset back to front orientation
@@ -1682,8 +2123,20 @@ export class ConstellationEngine {
       }
     }
 
+    // Smooth low-latency star dragging interpolation (eliminates micro-jitter while staying 1:1 with cursor)
+    if (this.draggingStarId && this.hasDragTarget) {
+      const draggedNode = this.starNodes.get(this.draggingStarId);
+      if (draggedNode) {
+        const follow = 1 - Math.exp(-32 * dt);
+        draggedNode.group.position.lerp(this.dragTargetPos, follow);
+        this.refreshLinesFromNodes();
+      }
+    }
+
     this.nebula.update(this.elapsed, sceneReducedMotion);
+    this.holidayBackdrop.update(this.elapsed, dt, this.state.reducedMotion);
     this.particles.update(this.elapsed, dt, this.state.reducedMotion, animMode);
+    this.shapeBackdrop.update(this.elapsed, sceneReducedMotion);
     this.lines.update(this.elapsed, dt, sceneReducedMotion);
     this.birthBurst.update(dt, this.state.reducedMotion);
 
@@ -1700,6 +2153,8 @@ export class ConstellationEngine {
     if (this.renderer) {
       this.cameraCtrl?.dispose();
       this.nebula?.dispose();
+      this.holidayBackdrop?.dispose();
+      this.shapeBackdrop?.dispose();
       this.lines?.dispose();
       this.particles?.dispose();
       this.envelope?.dispose();
@@ -1711,6 +2166,12 @@ export class ConstellationEngine {
       disposeSharedStarGeometries(this.sharedStarGeos);
       this.glowTex?.dispose();
       this.flareTex?.dispose();
+      this.sparkleTex?.dispose();
+      this.crownBurstTex?.dispose();
+      this.snowflakeTex?.dispose();
+      this.softFlakeTex?.dispose();
+      this.diamondTex?.dispose();
+      this.bokehOrbTex?.dispose();
       this.cloudTex?.dispose();
       this.envTexture?.dispose();
       this.bloomPass?.dispose();

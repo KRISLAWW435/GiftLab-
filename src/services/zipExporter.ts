@@ -66,7 +66,7 @@ const STANDALONE_CSS = `
 
   /* Swipeable Borderless Star Story Experience */
   .gl-story-ui { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; pointer-events: none; overflow-x: hidden; }
-  .gl-story-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to left, rgba(6,9,24,0.78), rgba(6,9,24,0.36) 48%, transparent); }
+  .gl-story-scrim { display: none; }
   .gl-story-top { position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 24px 6px; flex-shrink: 0; }
   .gl-story-brand { font-size: 13px; color: rgba(203,213,225,0.9); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
   .gl-story-progress { pointer-events: auto; display: flex; align-items: center; gap: 8px; }
@@ -78,14 +78,14 @@ const STANDALONE_CSS = `
   .gl-progress-txt { font-size: 12px; font-weight: 600; color: #e2e8f0; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .gl-story-utils { pointer-events: auto; display: flex; align-items: center; gap: 6px; }
 
-  .gl-story-grid { position: relative; z-index: 10; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 44% 56%; transition: opacity 280ms ease; }
+  .gl-story-grid { position: relative; z-index: 10; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; transition: opacity 280ms ease; }
   .gl-story-grid.gl-story-dimmed { opacity: 0.1; pointer-events: none; }
-  .gl-story-left { min-height: 0; pointer-events: none; }
-  .gl-story-right { position: relative; pointer-events: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 48px 22px 16px; }
+  .gl-story-left { height: 34vh; min-height: 175px; max-height: 260px; flex-shrink: 0; pointer-events: none; }
+  .gl-story-right { position: relative; pointer-events: auto; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 24px 22px; }
   .gl-card-decor { position: absolute; z-index: 0; pointer-events: none; opacity: 0.78; }
   .gl-card-decor-svg { width: 104px; height: 104px; display: block; }
   @keyframes glStoryIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-  .gl-story-motion-wrap { position: relative; z-index: 10; margin: auto 0; max-height: 100%; width: 100%; max-width: 560px; display: flex; flex-direction: column; transition: transform 220ms ease-out; }
+  .gl-story-motion-wrap { position: relative; z-index: 10; margin: 0 auto; max-height: 100%; width: 100%; max-width: 580px; display: flex; flex-direction: column; transition: transform 220ms ease-out; }
   .gl-story-paper { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid rgba(255,255,255,0.2); padding: 16px 22px; backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); box-shadow: inset 0 1px 0 rgba(244,114,182,0.22), inset 0 0 20px rgba(255,255,255,0.08), 0 20px 40px rgba(0,0,0,0.4); }
   .gl-story-paper.gl-paper-light { backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 20px 50px rgba(4,7,20,0.45); }
   .gl-story-content { position: relative; z-index: 2; flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: stretch; }
@@ -111,7 +111,7 @@ const STANDALONE_CSS = `
   .gl-story-sign { font-size: 13px; font-style: italic; color: rgba(203,213,225,0.9); user-select: text; }
 
   /* Compact Secondary Arrows & Unobtrusive Swipe Hint */
-  .gl-story-nav { width: 100%; max-width: 560px; padding-top: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .gl-story-nav { width: 100%; max-width: 580px; margin: 0 auto; padding-top: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .gl-nav-arrow { width: 38px; height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.24); background: rgba(255,255,255,0.06); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 14px rgba(255,255,255,0.08), 0 12px 26px rgba(0,0,0,0.4); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 150ms ease, transform 150ms ease, opacity 150ms ease; flex-shrink: 0; }
   .gl-nav-arrow:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
   .gl-nav-arrow:active:not(:disabled) { transform: scale(0.94); }
@@ -205,11 +205,11 @@ const STANDALONE_CSS = `
 
   /* Portrait orientation (priority for phones & vertical tablets) */
   @media (orientation: portrait), (max-width: 539px) {
-    .gl-story-scrim { background: linear-gradient(to top, rgba(6,9,24,0.9), rgba(6,9,24,0.44) 56%, transparent); }
+    .gl-story-scrim { display: none; }
     .gl-story-top { padding: 12px 14px 4px; }
     .gl-story-brand { display: none; }
     .gl-story-grid { display: flex; flex-direction: column; }
-    .gl-story-left { height: 32vh; min-height: 185px; max-height: 290px; flex-shrink: 0; }
+    .gl-story-left { height: 31vh; min-height: 170px; max-height: 260px; flex-shrink: 0; }
     .gl-story-right { flex: 1; padding: 14px 16px 16px; align-items: center; }
     .gl-story-paper { padding: 12px 16px; }
     .gl-card-decor-svg { width: 80px; height: 80px; }
@@ -300,7 +300,7 @@ export async function exportProjectToZip(
   if (project.finalTextStyle) {
     usedFontIds.add(resolveStarTextStyle(project.finalTextStyle).fontId);
   }
-  const activeCardTheme = resolveCardTheme(project.cardTheme);
+  const activeCardTheme = resolveCardTheme(project);
   usedFontIds.add(activeCardTheme.defaultFontId);
   if (activeCardTheme.id === 'minimalist') {
     usedFontIds.add('manrope');
@@ -311,10 +311,13 @@ export async function exportProjectToZip(
     title: project.title,
     recipientName: project.recipientName,
     senderName: project.senderName ?? '',
+    occasion: project.occasion,
     occasionLabel: project.occasionLabel,
     paletteId: project.paletteId,
+    holidayBackdrop: project.holidayBackdrop,
     globalGlowColor: project.globalGlowColor,
     constellationAnimation: project.constellationAnimation ?? 'rotation',
+    composition: project.composition ?? 'free',
     cardTheme: project.cardTheme,
     cardColors: project.cardColors,
     envelopeSettings: project.envelopeSettings,

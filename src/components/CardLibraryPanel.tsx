@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Palette, RotateCcw } from 'lucide-react';
 import {
-  CARD_THEME_LIST,
   DARK_CARD_TEXT_COLORS,
   LIGHT_PAPER_TEXT_COLORS,
   applyCardThemeToProject,
+  getCardThemesForOccasion,
   resolveCardColors,
   resolveCardTheme,
   resolveMessageFont,
@@ -32,7 +32,8 @@ export function CardLibraryPanel({
   collapsibleColors = false,
 }: CardLibraryPanelProps) {
   const [colorsOpen, setColorsOpen] = useState(!collapsibleColors);
-  const activeTheme = resolveCardTheme(project.cardTheme);
+  const visibleThemes = getCardThemesForOccasion(project.occasion);
+  const activeTheme = resolveCardTheme(project);
   const resolvedColors = resolveCardColors(project);
   const hasCustomColors = Boolean(
     project.cardColors && Object.keys(project.cardColors).length > 0,
@@ -113,9 +114,9 @@ export function CardLibraryPanel({
         </div>
       </div>
 
-      {/* 5 Card Compositions Grid with Live Visual Miniatures */}
+      {/* Card Compositions Grid (automatically shows New Year styles for new_year occasion) */}
       <div className={`grid gap-2.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-1'}`}>
-        {CARD_THEME_LIST.map((theme) => {
+        {visibleThemes.map((theme) => {
           const isSelected = activeTheme.id === theme.id;
           const fontMeta = resolveMessageFont(theme.defaultFontId);
           const previewBg = isSelected ? resolvedColors.surfaceBg : theme.defaultSurfaceBg;
