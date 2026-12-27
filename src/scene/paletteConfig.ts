@@ -39,6 +39,13 @@ import type {
   StarShapeId,
   StarTextStyle,
 } from '../types/project';
+import {
+  getDefaultIllustrationForShape,
+  getShapeDefaultMessage,
+  isPresetOrSuggestedMessage,
+  isPresetOrSuggestedTitle,
+  pickUnusedShapeName,
+} from './starSuggestions';
 
 export interface CosmicPaletteConfig {
   id: CosmicPaletteId;
@@ -178,7 +185,7 @@ export function resolveHolidayBackdrop(
   if (id && VALID_HOLIDAY_BACKDROPS.has(id)) {
     return id;
   }
-  return 'none';
+  return 'bokeh';
 }
 
 export interface GlowColorConfig {
@@ -361,8 +368,8 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
   {
     id: 'new_year',
     label: 'Новый год',
-    defaultTitle: 'Созвездие новогодних желаний',
-    defaultRecipient: 'Дорогой друг',
+    defaultTitle: 'Новогоднее созвездие',
+    defaultRecipient: 'дорогого друга',
     defaultPalette: 'aurora',
     defaultGlow: 'gold',
     defaultFinalMessage:
@@ -371,31 +378,31 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
       {
         title: 'Подарок под ёлкой',
         message: 'Пусть в новом году тебя ждут крутые сюрпризы, удача и исполнение желаний!',
-        illustration: 'comet',
+        illustration: 'ny_gift',
         shape: 'gift',
       },
       {
         title: 'Ёлочный шар',
         message: 'Желаю, чтобы каждый день блестел от улыбок, смеха и тёплых встреч!',
-        illustration: 'moon',
+        illustration: 'ny_ornament',
         shape: 'ornament',
       },
       {
-        title: 'Звезда-макушка',
-        message: 'Загадывай самую смелую мечту — эта главная звезда поможет ей сбыться!',
-        illustration: 'planet',
+        title: 'Новогодняя звезда',
+        message: 'Загадывай самую смелую мечту — эта новогодняя звезда поможет ей сбыться!',
+        illustration: 'ny_star',
         shape: 'star',
       },
       {
         title: 'Волшебная снежинка',
         message: 'Пусть зима подарит уютные вечера, пушистый снег и праздничное настроение.',
-        illustration: 'flower',
+        illustration: 'ny_snowflake',
         shape: 'snowflake',
       },
       {
         title: 'Фонарик уюта',
-        message: 'Спасибо за дружбу, доброту и самые весёлые моменты уходящего года!',
-        illustration: 'heart',
+        message: 'Пусть этот тёплый фонарик освещает дорогу к самым заветным мечтам и уюту!',
+        illustration: 'ny_lantern',
         shape: 'lantern',
       },
     ],
@@ -404,7 +411,7 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
     id: 'mothers_day',
     label: 'День матери',
     defaultTitle: 'Моя вселенная для тебя',
-    defaultRecipient: 'Любимая мама',
+    defaultRecipient: 'любимой мамы',
     defaultPalette: 'dawn',
     defaultGlow: 'pink',
     defaultFinalMessage:
@@ -445,8 +452,8 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
   {
     id: 'birthday',
     label: 'День рождения',
-    defaultTitle: 'Пять звёзд для именинника',
-    defaultRecipient: 'Именинник',
+    defaultTitle: 'Созвездие в день рождения',
+    defaultRecipient: 'именинника',
     defaultPalette: 'galaxy',
     defaultGlow: 'gold',
     defaultFinalMessage:
@@ -488,7 +495,7 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
     id: 'teachers_day',
     label: 'День учителя',
     defaultTitle: 'Созвездие благодарности',
-    defaultRecipient: 'Любимый учитель',
+    defaultRecipient: 'любимого учителя',
     defaultPalette: 'lavender',
     defaultGlow: 'lilac',
     defaultFinalMessage:
@@ -530,7 +537,7 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
     id: 'custom',
     label: 'Свой повод',
     defaultTitle: 'Моё космическое послание',
-    defaultRecipient: 'Близкий человек',
+    defaultRecipient: 'близкого человека',
     defaultPalette: 'lavender',
     defaultGlow: 'turquoise',
     defaultFinalMessage:
@@ -2229,18 +2236,107 @@ export interface ResolvedEnvelopePresentation {
   sealSymbol: EnvelopeSealSymbol;
 }
 
+const GENITIVE_RECIPIENT_MAP: Record<string, string> = {
+  'дорогой друг': 'дорогого друга',
+  'лучший друг': 'лучшего друга',
+  'дорогой подруге': 'дорогой подруги',
+  'дорогая подруга': 'дорогой подруги',
+  'лучшая подруга': 'лучшей подруги',
+  'любимая мама': 'любимой мамы',
+  'любимый папа': 'любимого папы',
+  'любимый учитель': 'любимого учителя',
+  'любимая учительница': 'любимой учительницы',
+  'любимая бабушка': 'любимой бабушки',
+  'любимый дедушка': 'любимого дедушки',
+  'близкий человек': 'близкого человека',
+  мама: 'мамы',
+  мамочка: 'мамочки',
+  мамуля: 'мамули',
+  папа: 'папы',
+  папочка: 'папочки',
+  бабушка: 'бабушки',
+  дедушка: 'дедушки',
+  друг: 'друга',
+  подруга: 'подруги',
+  брат: 'брата',
+  сестра: 'сестры',
+  сестрёнка: 'сестрёнки',
+  учитель: 'учителя',
+  учительница: 'учительницы',
+  именинник: 'именинника',
+  именинница: 'именинницы',
+  семья: 'семьи',
+  'вся семья': 'всей семьи',
+  аня: 'Ани',
+  маша: 'Маши',
+  даша: 'Даши',
+  катя: 'Кати',
+  оля: 'Оли',
+  юля: 'Юли',
+  вика: 'Вики',
+  таня: 'Тани',
+  соня: 'Сони',
+  настя: 'Насти',
+  лера: 'Леры',
+  полина: 'Полины',
+  алиса: 'Алисы',
+  ксюша: 'Ксюши',
+  лиза: 'Лизы',
+  лена: 'Лены',
+  света: 'Светы',
+  наташа: 'Наташи',
+  ира: 'Иры',
+  саша: 'Саши',
+  женя: 'Жени',
+  дима: 'Димы',
+  миша: 'Миши',
+  максим: 'Максима',
+  артём: 'Артёма',
+  артем: 'Артёма',
+  иван: 'Ивана',
+  ваня: 'Вани',
+  егор: 'Егора',
+  никита: 'Никиты',
+  илья: 'Ильи',
+  кирилл: 'Кирилла',
+  серёжа: 'Серёжи',
+  денис: 'Дениса',
+  рома: 'Ромы',
+  антон: 'Антона',
+  тимур: 'Тимура',
+};
+
+/**
+ * Formats recipientName into a grammatically correct Russian greeting phrase ("Для ...").
+ * Handles legacy nominative defaults ("Дорогой друг" -> "Для дорогого друга")
+ * and avoids double prepositions ("Для для мамы").
+ */
+export function formatRecipientPhrase(raw?: string): string {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) return '';
+  if (/^с\s+дн[её]м/i.test(trimmed)) return trimmed;
+  if (/^для\s+/i.test(trimmed)) {
+    const rest = trimmed.slice(4).trim();
+    if (!rest) return '';
+    const mapped = GENITIVE_RECIPIENT_MAP[rest.toLowerCase()];
+    return `Для ${mapped ?? rest}`;
+  }
+  const mapped = GENITIVE_RECIPIENT_MAP[trimmed.toLowerCase()];
+  return `Для ${mapped ?? trimmed}`;
+}
+
 export function resolveEnvelopeSettings(
   project?: Pick<ConstellationProject, 'recipientName' | 'title' | 'envelopeSettings'> | null,
 ): ResolvedEnvelopePresentation {
   const raw = project?.envelopeSettings;
   const recipient = project?.recipientName?.trim() ?? '';
   const defaultKicker = recipient
-    ? `Для ${recipient}`
+    ? formatRecipientPhrase(recipient)
     : DEFAULT_ENVELOPE_TEXTS.fallbackKicker;
   const defaultHeadline =
     project?.title?.trim() ||
     (recipient
-      ? `${recipient}, ${DEFAULT_ENVELOPE_TEXTS.headlineSuffix}`
+      ? `${formatRecipientPhrase(recipient)} — ${DEFAULT_ENVELOPE_TEXTS.headlineSuffix}`
       : DEFAULT_ENVELOPE_TEXTS.fallbackHeadline);
 
   return {
@@ -2260,16 +2356,15 @@ export function resolveEnvelopeSettings(
   };
 }
 
-/** Ensures legacy light-text minimalist saves remain contrast-safe on the redesigned pastel surface */
+/** Ensures light-text values stay contrast-safe on any light paper card surface (minimalist, ny_snow_paper, etc.) */
 export function resolveContrastSafeCardTextColor(
   candidateColor: string,
   holder: Pick<ConstellationProject, 'cardTheme' | 'cardColors'> | null | undefined,
   cardColors: ResolvedCardColors,
 ): string {
   if (
-    holder?.cardTheme === 'minimalist' &&
-    !holder.cardColors?.surfaceBg &&
-    !holder.cardColors?.textColor &&
+    !holder?.cardColors?.surfaceBg &&
+    !holder?.cardColors?.textColor &&
     cardColors.isLightPaper &&
     isHexLight(candidateColor)
   ) {
@@ -2931,65 +3026,302 @@ export function snapPointOntoTreeSpiral(
   };
 }
 
-/** Applies harmonious holiday 3D star shapes & joyful multicolor glow tones while preserving all titles, messages, and custom images */
+const HOLIDAY_TREE_BODY_SHAPES = new Set<StarShapeId>([
+  'snowflake',
+  'ornament',
+  'gift',
+  'bell',
+  'lantern',
+  'candy',
+  'spark',
+]);
+
+const SHAPE_GLOW_MAP: Record<StarShapeId, GlowColorId> = {
+  star: 'gold',
+  heart: 'pink',
+  flower: 'lilac',
+  moon: 'gold',
+  comet: 'turquoise',
+  planet: 'blue',
+  spark: 'turquoise',
+  snowflake: 'turquoise',
+  ornament: 'pink',
+  gift: 'gold',
+  bell: 'gold',
+  lantern: 'lilac',
+  candy: 'pink',
+};
+
+function orderStarsForComposition(
+  stars: ConstellationStar[],
+  composition: CompositionPresetId,
+): ConstellationStar[] {
+  const copy = [...stars];
+  if (composition === 'tree') {
+    const crownIdx = copy.findIndex(
+      (s) => s.title.includes('макушка') || s.shape === 'star',
+    );
+    if (crownIdx >= 0 && crownIdx !== copy.length - 1) {
+      const [crown] = copy.splice(crownIdx, 1);
+      copy.push(crown);
+    }
+  } else if (composition === 'snowflake') {
+    const sfIdx = copy.findIndex((s) => s.shape === 'snowflake');
+    if (sfIdx > 0) {
+      const [sf] = copy.splice(sfIdx, 1);
+      copy.unshift(sf);
+    }
+  }
+  return copy.map((s, idx) => ({ ...s, order: idx }));
+}
+
+function retuneStarToShape(
+  star: ConstellationStar,
+  nextShape: StarShapeId,
+  nextGlow: GlowColorId,
+  occasion: OccasionId,
+  recipientName: string | undefined,
+  occupiedTitles: Set<string>,
+  options?: {
+    forcedTitle?: string;
+    forcedMessage?: string;
+    syncMatchingIllustration?: boolean;
+  },
+): ConstellationStar {
+  const prevShape = resolveStarShape(star);
+  const shapeChanged = prevShape !== nextShape;
+
+  let nextTitle = star.title;
+  if (options?.forcedTitle && isPresetOrSuggestedTitle(star.title)) {
+    nextTitle = options.forcedTitle;
+  } else if (shapeChanged && isPresetOrSuggestedTitle(star.title)) {
+    nextTitle = pickUnusedShapeName(
+      nextShape,
+      occasion,
+      recipientName,
+      Array.from(occupiedTitles),
+    );
+  }
+  if (nextTitle.trim()) {
+    occupiedTitles.add(nextTitle.trim().toLowerCase());
+  }
+
+  let nextMessage = star.message;
+  if (options?.forcedMessage && isPresetOrSuggestedMessage(star.message)) {
+    nextMessage = options.forcedMessage;
+  } else if (shapeChanged && isPresetOrSuggestedMessage(star.message)) {
+    nextMessage = getShapeDefaultMessage(nextShape, occasion, recipientName);
+  }
+
+  const nextIllustration =
+    (shapeChanged || options?.syncMatchingIllustration) &&
+    star.illustration.type === 'builtin'
+      ? {
+          type: 'builtin' as const,
+          id: getDefaultIllustrationForShape(nextShape, occasion),
+        }
+      : star.illustration;
+
+  return {
+    ...star,
+    shape: nextShape,
+    glowColor: nextGlow,
+    title: nextTitle,
+    message: nextMessage,
+    illustration: nextIllustration,
+  };
+}
+
+/**
+ * Applies harmonious 3D star shapes & joyful glow tones while keeping every star's
+ * shape, preset title, wish description, and postcard illustration aligned (never overwriting custom text or uploaded photos).
+ */
 export function applyHolidayShapesForComposition(
   stars: ConstellationStar[],
   presetId: CompositionPresetId,
   variant: 'classic' | 'gold' = 'classic',
+  context?: {
+    occasion?: OccasionId;
+    recipientName?: string;
+    preserveMixedShapes?: boolean;
+  },
 ): ConstellationStar[] {
   if (stars.length === 0) return stars;
+
+  const occasion = context?.occasion ?? 'new_year';
+  const recipientName = context?.recipientName;
+  const occupiedTitles = new Set<string>();
+  for (const s of stars) {
+    if (!isPresetOrSuggestedTitle(s.title) && s.title.trim()) {
+      occupiedTitles.add(s.title.trim().toLowerCase());
+    }
+  }
+
+  if (context?.preserveMixedShapes) {
+    return stars.map((s) => {
+      const shape = resolveStarShape(s);
+      return {
+        ...s,
+        glowColor:
+          s.glowColor && s.glowColor !== 'inherit'
+            ? s.glowColor
+            : SHAPE_GLOW_MAP[shape] ?? 'gold',
+      };
+    });
+  }
+
   if (presetId === 'tree') {
     const crownId = findTreeCrownStarId(stars);
     if (variant === 'gold') {
-      // Pure warm golden stars & sparkles ascending the spiral up to the bright crown star
       const goldCycle: StarShapeId[] = ['spark', 'snowflake', 'star', 'spark'];
       let k = 0;
       return stars.map((s) => {
         if (s.id === crownId) {
-          return { ...s, shape: 'star', glowColor: 'gold' };
+          return retuneStarToShape(s, 'star', 'gold', occasion, recipientName, occupiedTitles, {
+            forcedTitle:
+              s.title.trim() === 'Новогодняя звезда' ? 'Звезда-макушка' : undefined,
+            forcedMessage:
+              s.title.trim() === 'Новогодняя звезда'
+                ? 'Загадывай самую смелую мечту — эта главная звезда поможет ей сбыться!'
+                : undefined,
+          });
         }
         const nextShape = goldCycle[k % goldCycle.length];
         k += 1;
-        return { ...s, shape: nextShape, glowColor: 'gold' };
+        return retuneStarToShape(
+          s,
+          nextShape,
+          'gold',
+          occasion,
+          recipientName,
+          occupiedTitles,
+        );
       });
     }
-    // Festive mixed spiral: snowflakes, ornaments, gifts, bells, lanterns, candy canes & golden crown star
-    const ornamentCycle: StarShapeId[] = ['snowflake', 'ornament', 'gift', 'bell', 'lantern', 'candy'];
-    const glowCycle: GlowColorId[] = ['turquoise', 'pink', 'gold', 'blue', 'lilac', 'pink'];
-    let k = 0;
+
+    const ornamentCycle: StarShapeId[] = [
+      'gift',
+      'ornament',
+      'snowflake',
+      'lantern',
+      'bell',
+      'candy',
+    ];
+    const usedCounts = new Map<StarShapeId, number>();
+    for (const s of stars) {
+      if (s.id === crownId) continue;
+      const sh = resolveStarShape(s);
+      if (HOLIDAY_TREE_BODY_SHAPES.has(sh)) {
+        usedCounts.set(sh, (usedCounts.get(sh) ?? 0) + 1);
+      }
+    }
+
     return stars.map((s) => {
       if (s.id === crownId) {
-        return { ...s, shape: 'star', glowColor: 'gold' };
+        return retuneStarToShape(s, 'star', 'gold', occasion, recipientName, occupiedTitles, {
+          forcedTitle:
+            s.title.trim() === 'Новогодняя звезда' ? 'Звезда-макушка' : undefined,
+          forcedMessage:
+            s.title.trim() === 'Новогодняя звезда'
+              ? 'Загадывай самую смелую мечту — эта главная звезда поможет ей сбыться!'
+              : undefined,
+        });
       }
-      const nextShape = ornamentCycle[k % ornamentCycle.length];
-      const nextGlow = glowCycle[k % glowCycle.length];
-      k += 1;
-      return { ...s, shape: nextShape, glowColor: nextGlow };
+      const existingShape = resolveStarShape(s);
+      let targetShape = existingShape;
+      if (!HOLIDAY_TREE_BODY_SHAPES.has(existingShape)) {
+        targetShape = ornamentCycle.reduce((best, cand) =>
+          (usedCounts.get(cand) ?? 0) < (usedCounts.get(best) ?? 0) ? cand : best,
+        );
+        usedCounts.set(targetShape, (usedCounts.get(targetShape) ?? 0) + 1);
+      }
+      const targetGlow =
+        s.glowColor && s.glowColor !== 'inherit'
+          ? s.glowColor
+          : SHAPE_GLOW_MAP[targetShape] ?? 'gold';
+      return retuneStarToShape(
+        s,
+        targetShape,
+        targetGlow,
+        occasion,
+        recipientName,
+        occupiedTitles,
+      );
     });
   }
+
   if (presetId === 'snowflake') {
-    const cycle: StarShapeId[] = ['snowflake', 'spark', 'ornament', 'snowflake', 'star', 'lantern'];
-    const glowCycle: GlowColorId[] = ['turquoise', 'blue', 'lilac', 'turquoise', 'gold', 'blue'];
-    return stars.map((s, idx) => ({
-      ...s,
-      shape: idx === 0 ? 'snowflake' : cycle[idx % cycle.length],
-      glowColor: idx === 0 ? 'turquoise' : glowCycle[idx % glowCycle.length],
-    }));
+    const rayCycle: StarShapeId[] = ['star', 'ornament', 'gift', 'lantern', 'spark', 'bell'];
+    const winterGlowCycle: GlowColorId[] = ['turquoise', 'blue', 'lilac', 'gold', 'blue', 'turquoise'];
+    return stars.map((s, idx) => {
+      if (idx === 0) {
+        return retuneStarToShape(
+          s,
+          'snowflake',
+          'turquoise',
+          occasion,
+          recipientName,
+          occupiedTitles,
+        );
+      }
+      const existingShape = resolveStarShape(s);
+      const isCrownCopy = s.title.trim() === 'Звезда-макушка';
+      const targetShape =
+        HOLIDAY_TREE_BODY_SHAPES.has(existingShape) || existingShape === 'star'
+          ? existingShape
+          : rayCycle[idx % rayCycle.length];
+      const targetGlow =
+        existingShape === 'snowflake'
+          ? 'turquoise'
+          : winterGlowCycle[idx % winterGlowCycle.length];
+      return retuneStarToShape(
+        s,
+        targetShape,
+        targetGlow,
+        occasion,
+        recipientName,
+        occupiedTitles,
+        isCrownCopy
+          ? {
+              forcedTitle: 'Новогодняя звезда',
+              forcedMessage:
+                'Загадывай самую смелую мечту — эта новогодняя звезда поможет ей сбыться!',
+            }
+          : undefined,
+      );
+    });
   }
+
   if (presetId === 'heart') {
-    return stars.map((s, idx) => ({
-      ...s,
-      shape: idx % 2 === 0 ? 'heart' : 'star',
-      glowColor: idx % 2 === 0 ? 'pink' : 'gold',
-    }));
+    return stars.map((s, idx) => {
+      const targetShape: StarShapeId = idx % 2 === 0 ? 'heart' : 'star';
+      const targetGlow: GlowColorId = idx % 2 === 0 ? 'pink' : 'gold';
+      return retuneStarToShape(
+        s,
+        targetShape,
+        targetGlow,
+        occasion,
+        recipientName,
+        occupiedTitles,
+      );
+    });
   }
+
   if (presetId === 'flower') {
-    return stars.map((s, idx) => ({
-      ...s,
-      shape: idx === 0 ? 'star' : 'flower',
-      glowColor: idx === 0 ? 'gold' : idx % 2 === 0 ? 'pink' : 'lilac',
-    }));
+    return stars.map((s, idx) => {
+      const targetShape: StarShapeId = idx === 0 ? 'star' : 'flower';
+      const targetGlow: GlowColorId = idx === 0 ? 'gold' : idx % 2 === 0 ? 'pink' : 'lilac';
+      return retuneStarToShape(
+        s,
+        targetShape,
+        targetGlow,
+        occasion,
+        recipientName,
+        occupiedTitles,
+      );
+    });
   }
+
   return stars;
 }
 
@@ -3069,7 +3401,7 @@ export const EDITOR_SHAPE_TEMPLATES: EditorShapeTemplate[] = [
   },
 ];
 
-const EXTRA_HOLIDAY_STAR_FILLERS: Array<{
+export const EXTRA_HOLIDAY_STAR_FILLERS: Array<{
   title: string;
   message: string;
   illustration: BuiltinIllustrationId;
@@ -3078,37 +3410,60 @@ const EXTRA_HOLIDAY_STAR_FILLERS: Array<{
 }> = [
   {
     title: 'Звонкий колокольчик',
-    message: 'Пусть этот год звучит только весёлыми новостями и звонким смехом!',
-    illustration: 'moon',
+    message: 'Пусть этот колокольчик зовёт в твою жизнь только хорошие новости и звонкий смех!',
+    illustration: 'ny_bell_candy',
     shape: 'bell',
     glowColor: 'gold',
   },
   {
     title: 'Сладкий леденец',
-    message: 'Желаю, чтобы каждый день был ярким, добрым и чуточку сказочным!',
-    illustration: 'flower',
+    message: 'Желаю, чтобы весь новый год был таким же ярким, сладким и весёлым, как этот леденец!',
+    illustration: 'ny_bell_candy',
     shape: 'candy',
     glowColor: 'pink',
   },
   {
     title: 'Искра чуда',
     message: 'Пусть каждый зимний день дарит маленькое чудо и повод улыбнуться!',
-    illustration: 'comet',
+    illustration: 'ny_star',
     shape: 'spark',
     glowColor: 'turquoise',
   },
   {
     title: 'Ледяной шар',
     message: 'Желаю лёгких успехов, ярких каникул и море вдохновения в новом году!',
-    illustration: 'planet',
+    illustration: 'ny_ornament',
     shape: 'ornament',
     glowColor: 'blue',
   },
 ];
 
+export const EXTRA_UNIVERSAL_STAR_FILLERS: Array<{
+  title: string;
+  message: string;
+  illustration: BuiltinIllustrationId;
+  shape: StarShapeId;
+  glowColor: GlowColorId;
+}> = [
+  {
+    title: 'Звезда благодарности',
+    message: 'Спасибо за тепло, внимание и поддержку в любой день!',
+    illustration: 'heart',
+    shape: 'heart',
+    glowColor: 'pink',
+  },
+  {
+    title: 'Сияние мечты',
+    message: 'Пусть самые светлые желания сбываются легко и приносят радость!',
+    illustration: 'comet',
+    shape: 'spark',
+    glowColor: 'gold',
+  },
+];
+
 /**
  * Applies a ready-made shape template directly inside the editor.
- * Preserves ALL existing user titles, messages, and custom images.
+ * Preserves ALL existing user custom titles, messages, and uploaded photos while syncing preset descriptions/art to match shape changes.
  * Optionally tops up stars to recommendedStars (when growStars is true) for fuller silhouettes.
  */
 export function applyEditorShapeTemplate(
@@ -3121,30 +3476,51 @@ export function applyEditorShapeTemplate(
 
   let workingStars = [...project.stars];
   if (growStars && tpl.recommendedStars && workingStars.length < tpl.recommendedStars) {
+    const isSnowflake = tpl.composition === 'snowflake';
+    const fillers =
+      project.occasion === 'new_year' || tpl.composition === 'tree' || isSnowflake
+        ? isSnowflake
+          ? [EXTRA_HOLIDAY_STAR_FILLERS[2], EXTRA_HOLIDAY_STAR_FILLERS[3], ...EXTRA_HOLIDAY_STAR_FILLERS]
+          : EXTRA_HOLIDAY_STAR_FILLERS
+        : EXTRA_UNIVERSAL_STAR_FILLERS;
+    const occupied = new Set(workingStars.map((s) => s.title.trim().toLowerCase()));
     let fIdx = 0;
     while (workingStars.length < tpl.recommendedStars && workingStars.length < 20) {
-      const filler = EXTRA_HOLIDAY_STAR_FILLERS[fIdx % EXTRA_HOLIDAY_STAR_FILLERS.length];
+      const filler = fillers[fIdx % fillers.length];
       fIdx += 1;
+      const nextTitle = occupied.has(filler.title.trim().toLowerCase())
+        ? pickUnusedShapeName(
+            filler.shape,
+            project.occasion,
+            project.recipientName,
+            Array.from(occupied),
+          )
+        : filler.title;
+      occupied.add(nextTitle.trim().toLowerCase());
       workingStars.push({
         id: `star_tpl_${Date.now().toString(36)}_${workingStars.length}_${Math.random().toString(36).slice(2, 5)}`,
         order: workingStars.length,
-        title: filler.title,
+        title: nextTitle,
         message: filler.message,
         illustration: { type: 'builtin', id: filler.illustration },
         shape: filler.shape,
         glowColor: filler.glowColor,
         position: { x: 0, y: 0, z: 0 },
-        isDraft: true,
+        isDraft: false,
       });
     }
-    workingStars = workingStars.map((s, idx) => ({ ...s, order: idx }));
   }
 
+  workingStars = orderStarsForComposition(workingStars, tpl.composition);
   const composed = applyCompositionPreset(workingStars, tpl.composition);
   const shaped = applyHolidayShapesForComposition(
     composed.stars,
     tpl.composition,
     tpl.holidayVariant ?? 'classic',
+    {
+      occasion: project.occasion,
+      recipientName: project.recipientName,
+    },
   );
 
   const nextIsHoliday = tpl.composition === 'tree' || tpl.composition === 'snowflake';
@@ -3152,7 +3528,7 @@ export function applyEditorShapeTemplate(
     ? Boolean(CARD_THEMES[project.cardTheme]?.isNewYear)
     : false;
   const holidayCardPatch: Partial<ConstellationProject> =
-    nextIsHoliday && !curIsHolidayTheme
+    nextIsHoliday && !curIsHolidayTheme && !project.cardTheme
       ? {
           cardTheme: tpl.composition === 'snowflake' ? 'ny_frost' : 'ny_gold',
           cardColors: undefined,
@@ -3161,8 +3537,6 @@ export function applyEditorShapeTemplate(
 
   return {
     composition: tpl.composition,
-    paletteId: tpl.paletteId,
-    globalGlowColor: tpl.globalGlowColor,
     stars: shaped,
     connections: composed.connections,
     ...holidayCardPatch,
@@ -3192,7 +3566,7 @@ export const READY_MADE_TEMPLATES: ReadyMadeTemplate[] = [
     paletteId: 'galaxy',
     glowColor: 'gold',
     defaultTitle: 'Волшебная ёлочка желаний',
-    defaultRecipient: 'Дорогой друг',
+    defaultRecipient: 'дорогого друга',
     badge: 'Хит',
   },
   {
@@ -3204,7 +3578,7 @@ export const READY_MADE_TEMPLATES: ReadyMadeTemplate[] = [
     paletteId: 'lavender',
     glowColor: 'turquoise',
     defaultTitle: 'Снежинка тёплых пожеланий',
-    defaultRecipient: 'Любимая подруга',
+    defaultRecipient: 'любимой подруги',
   },
   {
     id: 'warm_heart',
@@ -3215,7 +3589,7 @@ export const READY_MADE_TEMPLATES: ReadyMadeTemplate[] = [
     paletteId: 'dawn',
     glowColor: 'pink',
     defaultTitle: 'Сердце самых тёплых слов',
-    defaultRecipient: 'Любимая мама',
+    defaultRecipient: 'любимой мамы',
   },
   {
     id: 'star_flower',
@@ -3225,8 +3599,8 @@ export const READY_MADE_TEMPLATES: ReadyMadeTemplate[] = [
     composition: 'flower',
     paletteId: 'galaxy',
     glowColor: 'gold',
-    defaultTitle: 'Созвездие на день рождения',
-    defaultRecipient: 'С днём рождения!',
+    defaultTitle: 'Созвездие в день рождения',
+    defaultRecipient: 'именинника',
   },
 ];
 
@@ -3235,97 +3609,35 @@ export function createProjectFromTemplate(
   customRecipient?: string,
 ): ConstellationProject {
   const tpl = READY_MADE_TEMPLATES.find((t) => t.id === templateId) ?? READY_MADE_TEMPLATES[0];
-  const base = createNewProject(
+  const shapeTemplateId =
+    tpl.id === 'ny_tree'
+      ? 'classic_tree'
+      : tpl.id === 'ny_snowflake'
+        ? 'winter_snowflake'
+        : tpl.id === 'warm_heart'
+          ? 'warm_heart'
+          : tpl.id === 'star_flower'
+            ? 'star_flower'
+            : undefined;
+
+  const project = createNewProject(
     tpl.occasion,
     tpl.defaultTitle,
     customRecipient?.trim() || tpl.defaultRecipient,
     tpl.composition,
+    { shapeTemplateId },
   );
-  const dressedStars = applyHolidayShapesForComposition(base.stars, tpl.composition);
-
-  // For the flagship New Year tree, make it 7 stars so the classic tiered tree silhouette looks iconic immediately
-  if (tpl.id === 'ny_tree' && dressedStars.length === 5) {
-    const extra1: ConstellationStar = {
-      id: `star_6_${Math.random().toString(36).slice(2, 6)}`,
-      order: 5,
-      title: 'Звонкий колокольчик',
-      message: 'Пусть этот год звучит только весёлыми новостями и звонким смехом!',
-      illustration: { type: 'builtin', id: 'moon' },
-      shape: 'bell',
-      glowColor: 'gold',
-      position: { x: 0, y: 0, z: 0 },
-      isDraft: true,
-    };
-    const extra2: ConstellationStar = {
-      id: `star_7_${Math.random().toString(36).slice(2, 6)}`,
-      order: 6,
-      title: 'Сладкий леденец',
-      message: 'Желаю, чтобы каждый день был ярким, добрым и чуточку сказочным!',
-      illustration: { type: 'builtin', id: 'flower' },
-      shape: 'candy',
-      glowColor: 'pink',
-      position: { x: 0, y: 0, z: 0 },
-      isDraft: true,
-    };
-    // Keep crown star as the LAST element so it lands cleanly on top
-    const withoutCrown = dressedStars.filter((s) => s.shape !== 'star');
-    const crown = dressedStars.find((s) => s.shape === 'star');
-    const seven = [...withoutCrown, extra1, extra2, ...(crown ? [crown] : [])].map((s, i) => ({
-      ...s,
-      order: i,
-    }));
-    const treeComposed = applyCompositionPreset(seven, 'tree');
-    const shaped = applyHolidayShapesForComposition(treeComposed.stars, 'tree');
-    return normalizeProject({
-      ...base,
-      paletteId: tpl.paletteId,
-      globalGlowColor: tpl.glowColor,
-      stars: shaped,
-      connections: treeComposed.connections,
-    });
-  }
-
-  // For the flagship Snowflake template, build a classic 7-star symmetric snowflake (1 center + 6 rays)
-  if (tpl.id === 'ny_snowflake' && dressedStars.length === 5) {
-    const extra1: ConstellationStar = {
-      id: `star_6_${Math.random().toString(36).slice(2, 6)}`,
-      order: 5,
-      title: 'Искра чуда',
-      message: 'Пусть каждый зимний день дарит маленькое чудо и повод улыбнуться!',
-      illustration: { type: 'builtin', id: 'comet' },
-      shape: 'spark',
-      glowColor: 'blue',
-      position: { x: 0, y: 0, z: 0 },
-      isDraft: true,
-    };
-    const extra2: ConstellationStar = {
-      id: `star_7_${Math.random().toString(36).slice(2, 6)}`,
-      order: 6,
-      title: 'Ледяной шар',
-      message: 'Желаю лёгких успехов, ярких каникул и море вдохновения в новом году!',
-      illustration: { type: 'builtin', id: 'planet' },
-      shape: 'ornament',
-      glowColor: 'turquoise',
-      position: { x: 0, y: 0, z: 0 },
-      isDraft: true,
-    };
-    const seven = [...dressedStars, extra1, extra2].map((s, i) => ({ ...s, order: i }));
-    const snowComposed = applyCompositionPreset(seven, 'snowflake');
-    const shaped = applyHolidayShapesForComposition(snowComposed.stars, 'snowflake');
-    return normalizeProject({
-      ...base,
-      paletteId: tpl.paletteId,
-      globalGlowColor: tpl.glowColor,
-      stars: shaped,
-      connections: snowComposed.connections,
-    });
-  }
 
   return normalizeProject({
-    ...base,
+    ...project,
     paletteId: tpl.paletteId,
     globalGlowColor: tpl.glowColor,
-    stars: dressedStars,
+    holidayBackdrop:
+      tpl.id === 'ny_snowflake'
+        ? 'snowfall'
+        : tpl.id === 'ny_tree'
+          ? 'bokeh'
+          : project.holidayBackdrop,
   });
 }
 
@@ -3334,12 +3646,22 @@ export function createNewProject(
   customTitle?: string,
   customRecipient?: string,
   composition: CompositionPresetId = 'tree',
+  options?: {
+    shapeTemplateId?: string;
+  },
 ): ConstellationProject {
   const preset = OCCASION_PRESETS.find((p) => p.id === occasionId) ?? OCCASION_PRESETS[0];
+  const shapeTpl = options?.shapeTemplateId
+    ? EDITOR_SHAPE_TEMPLATES.find((t) => t.id === options.shapeTemplateId)
+    : EDITOR_SHAPE_TEMPLATES.find((t) => t.composition === composition);
+  const resolvedComposition = shapeTpl?.composition ?? composition;
+  const holidayVariant = shapeTpl?.holidayVariant ?? 'classic';
+  const resolvedRecipient = customRecipient?.trim() || preset.defaultRecipient;
+
   const now = Date.now();
   const projectId = `proj_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
-  const baseStars: ConstellationStar[] = preset.starterStars.map((item, idx) => ({
+  let baseStars: ConstellationStar[] = preset.starterStars.map((item, idx) => ({
     id: `star_${idx + 1}_${Math.random().toString(36).slice(2, 6)}`,
     order: idx,
     title: item.title,
@@ -3348,21 +3670,82 @@ export function createNewProject(
     shape: item.shape ?? 'star',
     glowColor: 'inherit',
     position: { ...DEFAULT_STAR_POSITIONS[idx] },
-    isDraft: true,
+    isDraft: false,
   }));
 
-  const composed = applyCompositionPreset(baseStars, composition);
-  const dressedStars = applyHolidayShapesForComposition(composed.stars, composition);
+  const targetCount = shapeTpl?.recommendedStars ?? baseStars.length;
+  if (targetCount > baseStars.length) {
+    const useHolidayExtras =
+      preset.id === 'new_year' ||
+      resolvedComposition === 'tree' ||
+      resolvedComposition === 'snowflake';
+    const fillers = useHolidayExtras
+      ? resolvedComposition === 'snowflake'
+        ? [EXTRA_HOLIDAY_STAR_FILLERS[2], EXTRA_HOLIDAY_STAR_FILLERS[3], ...EXTRA_HOLIDAY_STAR_FILLERS]
+        : EXTRA_HOLIDAY_STAR_FILLERS
+      : EXTRA_UNIVERSAL_STAR_FILLERS;
+    let fIdx = 0;
+    while (baseStars.length < targetCount && baseStars.length < 20) {
+      const filler = fillers[fIdx % fillers.length];
+      fIdx += 1;
+      baseStars.push({
+        id: `star_ext_${baseStars.length + 1}_${Math.random().toString(36).slice(2, 6)}`,
+        order: baseStars.length,
+        title: filler.title,
+        message: filler.message,
+        illustration: { type: 'builtin', id: filler.illustration },
+        shape: filler.shape,
+        glowColor: filler.glowColor,
+        position: { x: 0, y: 0, z: 0 },
+        isDraft: false,
+      });
+    }
+  }
+
+  baseStars = orderStarsForComposition(baseStars, resolvedComposition);
+
+  const composed = applyCompositionPreset(baseStars, resolvedComposition);
+  const preserveMixedShapes =
+    preset.id !== 'new_year' &&
+    resolvedComposition !== 'tree' &&
+    resolvedComposition !== 'snowflake';
+
+  const dressedStars = applyHolidayShapesForComposition(
+    composed.stars,
+    resolvedComposition,
+    holidayVariant,
+    {
+      occasion: preset.id,
+      recipientName: resolvedRecipient,
+      preserveMixedShapes,
+    },
+  );
+
+  const paletteId: CosmicPaletteId =
+    preset.id === 'new_year' && shapeTpl ? shapeTpl.paletteId : preset.defaultPalette;
+  const globalGlowColor: GlowColorId =
+    preset.id === 'new_year' && shapeTpl ? shapeTpl.globalGlowColor : preset.defaultGlow;
+  const cardTheme: CardThemeId | undefined =
+    preset.id === 'new_year' && resolvedComposition === 'snowflake'
+      ? 'ny_frost'
+      : undefined;
 
   const draft: ConstellationProject = {
     id: projectId,
     title: customTitle?.trim() || preset.defaultTitle,
-    recipientName: customRecipient?.trim() || preset.defaultRecipient,
+    recipientName: resolvedRecipient,
     occasion: preset.id,
     occasionLabel: preset.label,
-    paletteId: preset.defaultPalette,
-    globalGlowColor: preset.defaultGlow,
-    composition,
+    paletteId,
+    holidayBackdrop:
+      preset.id === 'new_year'
+        ? resolvedComposition === 'snowflake'
+          ? 'snowfall'
+          : 'bokeh'
+        : undefined,
+    globalGlowColor,
+    composition: resolvedComposition,
+    cardTheme,
     stars: dressedStars,
     connections: composed.connections,
     finalMessage: preset.defaultFinalMessage,
@@ -3374,4 +3757,3 @@ export function createNewProject(
 
   return normalizeProject(draft);
 }
-

@@ -153,6 +153,12 @@
     contain: layout style paint;
   }
 
+  .gl-cosmic-backdrop[data-paused="true"] .gl-nebula-layer,
+  .gl-cosmic-backdrop[data-paused="true"] .gl-glow-orb {
+    animation-play-state: paused;
+    will-change: auto;
+  }
+
   .gl-nebula-layer {
     position: absolute;
     inset: -14%;
@@ -170,18 +176,11 @@
   .gl-glow-orb {
     position: absolute;
     border-radius: 9999px;
-    filter: blur(66px);
-    opacity: 0.78;
+    opacity: 0.72;
     will-change: transform, opacity;
     transform: translate3d(0, 0, 0);
     animation-timing-function: ease-in-out;
     animation-iteration-count: infinite;
-  }
-
-  @media (min-width: 768px) {
-    .gl-glow-orb {
-      filter: blur(100px);
-    }
   }
 
   .gl-glow-orb-1 {
@@ -270,7 +269,7 @@
     color: var(--gl-text-muted);
   }
 
-  /* 3D Glassmorphism ("Juicy Refractive Glass": blur(40px), noise grain, 1px white->transparent edge, iridescent top rim, inner glow, floating shadow) */
+  /* 3D Glassmorphism (GPU-friendly blur(12px), iridescent top rim, inner glow, floating shadow) */
   .gl-panel {
     background-color: rgba(255, 255, 255, 0.05);
     border-color: rgba(255, 255, 255, 0.16);
@@ -278,25 +277,24 @@
   }
 
   .gl-card {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(14, 10, 28, 0.52);
     background-image:
       linear-gradient(90deg, rgba(244, 114, 182, 0) 4%, rgba(244, 114, 182, 0.72) 24%, rgba(192, 132, 252, 0.64) 50%, rgba(56, 189, 248, 0.78) 76%, rgba(56, 189, 248, 0) 96%),
       radial-gradient(ellipse 78% 30% at 50% 0%, rgba(244, 114, 182, 0.10) 0%, rgba(56, 189, 248, 0.07) 52%, transparent 100%),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
-      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(12, 8, 24, 0.34) 100%),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(12, 8, 24, 0.46) 100%),
       linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.15) 42%, rgba(255, 255, 255, 0.02) 100%);
-    background-size: 100% 1px, 100% 100%, 180px 180px, 100% 100%, 100% 100%;
-    background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
-    background-repeat: no-repeat, no-repeat, repeat, no-repeat, no-repeat;
-    background-origin: padding-box, padding-box, padding-box, padding-box, border-box;
-    background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+    background-size: 100% 1px, 100% 100%, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+    background-origin: padding-box, padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, border-box;
     border: 1px solid transparent;
     border-radius: var(--gl-radius-lg);
     color: var(--gl-text);
-    -webkit-backdrop-filter: blur(40px);
-    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.1),
+      inset 0 0 20px rgba(255, 255, 255, 0.09),
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       0 20px 40px rgba(0, 0, 0, 0.4);
     transition: border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease;
@@ -311,87 +309,83 @@
   }
 
   .gl-drawer {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(14, 10, 28, 0.6);
     background-image:
       linear-gradient(90deg, rgba(244, 114, 182, 0) 4%, rgba(244, 114, 182, 0.7) 25%, rgba(192, 132, 252, 0.6) 50%, rgba(56, 189, 248, 0.75) 75%, rgba(56, 189, 248, 0) 96%),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
-      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 9, 26, 0.44) 100%),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 9, 26, 0.56) 100%),
       linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 42%, rgba(255, 255, 255, 0.02) 100%);
-    background-size: 100% 1px, 180px 180px, 100% 100%, 100% 100%;
-    background-position: 0 0, 0 0, 0 0, 0 0;
-    background-repeat: no-repeat, repeat, no-repeat, no-repeat;
-    background-origin: padding-box, padding-box, padding-box, border-box;
-    background-clip: padding-box, padding-box, padding-box, border-box;
+    background-size: 100% 1px, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    background-origin: padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, border-box;
     border: 1px solid transparent;
     border-radius: var(--gl-radius-xl);
     color: var(--gl-text);
-    -webkit-backdrop-filter: blur(40px);
-    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.1),
+      inset 0 0 20px rgba(255, 255, 255, 0.09),
       0 20px 40px rgba(0, 0, 0, 0.4);
   }
 
   .gl-hud {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(11, 8, 22, 0.58);
     background-image:
       linear-gradient(90deg, rgba(244, 114, 182, 0) 4%, rgba(244, 114, 182, 0.72) 25%, rgba(192, 132, 252, 0.62) 50%, rgba(56, 189, 248, 0.76) 76%, rgba(56, 189, 248, 0) 96%),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
-      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(11, 8, 22, 0.42) 100%),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(11, 8, 22, 0.54) 100%),
       linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 44%, rgba(255, 255, 255, 0.02) 100%);
-    background-size: 100% 1px, 180px 180px, 100% 100%, 100% 100%;
-    background-position: 0 0, 0 0, 0 0, 0 0;
-    background-repeat: no-repeat, repeat, no-repeat, no-repeat;
-    background-origin: padding-box, padding-box, padding-box, border-box;
-    background-clip: padding-box, padding-box, padding-box, border-box;
+    background-size: 100% 1px, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    background-origin: padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, border-box;
     border: 1px solid transparent;
     border-radius: var(--gl-radius-lg);
     text-shadow: 0 1px 2px rgba(4, 2, 10, 0.75);
-    -webkit-backdrop-filter: blur(40px);
-    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.1),
+      inset 0 0 20px rgba(255, 255, 255, 0.09),
       0 20px 40px rgba(0, 0, 0, 0.4);
   }
 
   /* Sidebars & Top Headers (preserve Tailwind border-r / border-l / border-b without position overrides) */
   .gl-glass-panel {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(11, 8, 22, 0.62);
     background-image:
       linear-gradient(90deg, rgba(244, 114, 182, 0) 4%, rgba(244, 114, 182, 0.7) 26%, rgba(192, 132, 252, 0.6) 50%, rgba(56, 189, 248, 0.76) 76%, rgba(56, 189, 248, 0) 96%),
       radial-gradient(ellipse 80% 24% at 50% 0%, rgba(244, 114, 182, 0.08) 0%, rgba(56, 189, 248, 0.06) 55%, transparent 100%),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
-      linear-gradient(170deg, rgba(255, 255, 255, 0.07) 0%, rgba(11, 8, 22, 0.36) 100%);
-    background-size: 100% 1px, 100% 100%, 180px 180px, 100% 100%;
-    background-position: 0 0, 0 0, 0 0, 0 0;
-    background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+      linear-gradient(170deg, rgba(255, 255, 255, 0.06) 0%, rgba(11, 8, 22, 0.56) 100%);
+    background-size: 100% 1px, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat;
     border-color: rgba(255, 255, 255, 0.16);
     border-image: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.02) 100%) 1;
     color: var(--gl-text);
     text-shadow: 0 1px 2px rgba(4, 2, 10, 0.75);
-    -webkit-backdrop-filter: blur(40px);
-    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.1),
+      inset 0 0 20px rgba(255, 255, 255, 0.08),
       0 20px 40px rgba(0, 0, 0, 0.4);
   }
 
   .gl-glass-header {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(10, 7, 20, 0.64);
     background-image:
       linear-gradient(90deg, rgba(244, 114, 182, 0) 6%, rgba(244, 114, 182, 0.68) 28%, rgba(192, 132, 252, 0.6) 50%, rgba(56, 189, 248, 0.74) 74%, rgba(56, 189, 248, 0) 94%),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(10, 7, 20, 0.38) 100%);
-    background-size: 100% 1px, 180px 180px, 100% 100%;
-    background-position: 0 0, 0 0, 0 0;
-    background-repeat: no-repeat, repeat, no-repeat;
+      linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(10, 7, 20, 0.56) 100%);
+    background-size: 100% 1px, 100% 100%;
+    background-position: 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat;
     border-color: rgba(255, 255, 255, 0.14);
     color: var(--gl-text);
     text-shadow: 0 1px 2px rgba(4, 2, 10, 0.75);
-    -webkit-backdrop-filter: blur(40px);
-    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     box-shadow:
-      inset 0 0 20px rgba(255, 255, 255, 0.1),
+      inset 0 0 20px rgba(255, 255, 255, 0.08),
       inset 0 -1px 0 rgba(255, 255, 255, 0.08),
       0 20px 40px rgba(0, 0, 0, 0.4);
   }

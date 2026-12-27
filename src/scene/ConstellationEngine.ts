@@ -281,6 +281,7 @@ export class ConstellationEngine {
 
   private state: ConstellationSceneState;
   private isSoftwareGl = false;
+  private manualRender = false;
   private isDisposed = false;
   private isTabHidden = false;
   private frameId = 0;
@@ -325,6 +326,9 @@ export class ConstellationEngine {
   private lastDragClientY = 0;
   private wasShiftDragging = false;
   private lastStarDragAt = -10;
+  private lastHoverPickAt = 0;
+  private lastGraphSignature = '';
+  private lastFrameSignature = '';
 
   private resizeObserver?: ResizeObserver;
 
@@ -332,7 +336,9 @@ export class ConstellationEngine {
     container: HTMLElement,
     initialState: ConstellationSceneState,
     callbacks: ConstellationEngineCallbacks,
-    startOptions: boolean | { playIntroOnStart?: boolean; startSealed?: boolean } = false,
+    startOptions:
+      | boolean
+      | { playIntroOnStart?: boolean; startSealed?: boolean; manualRender?: boolean } = false,
   ) {
     this.container = container;
     this.state = initialState;
@@ -345,13 +351,16 @@ export class ConstellationEngine {
 
     const opts =
       typeof startOptions === 'boolean'
-        ? { playIntroOnStart: startOptions, startSealed: false }
+        ? { playIntroOnStart: startOptions, startSealed: false, manualRender: false }
         : startOptions;
 
-    this.isSoftwareGl = detectSoftwareWebGL();
+    this.manualRender = Boolean(opts.manualRender);
+    this.isSoftwareGl = this.manualRender ? false : detectSoftwareWebGL();
     this.initScene(Boolean(opts.playIntroOnStart), Boolean(opts.startSealed));
-    this.bindEvents();
-    this.startLoop();
+    if (!this.manualRender) {
+      this.bindEvents();
+      this.startLoop();
+    }
   }
 
   private initScene(playIntroOnStart: boolean, startSealed: boolean): void {
@@ -361,14 +370,17 @@ export class ConstellationEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: this.manualRender,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
 
-    const maxDpr = this.state.lowPerformance || window.innerWidth < 768 ? 1.5 : 2;
+    const maxDpr = this.state.lowPerformance || window.innerWidth < 768 ? 1.25 : 1.5;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr),
+      this.manualRender || this.isSoftwareGl
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, maxDpr),
     );
     this.renderer.setSize(width, height);
     this.renderer.domElement.style.display = 'block';
@@ -480,7 +492,7 @@ export class ConstellationEngine {
     this.applySceneState(this.state);
 
     if (!this.isSoftwareGl) {
-      const bloomScale = this.state.lowPerformance ? 0.35 : 0.5;
+      const bloomScale = this.state.lowPerformance ? 0.28 : 0.36;
       this.composer = new EffectComposer(this.renderer);
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(width, height);
@@ -1034,7 +1046,9 @@ export class ConstellationEngine {
       const activeBackdrop = resolveHolidayBackdrop(next);
       this.holidayBackdrop.setBackdrop(activeBackdrop);
       this.nebula.group.visible = activeBackdrop === 'none';
-      this.scene.fog = new THREE.FogExp2(palette.fogColor, 0.011);
+      if (prev.paletteId !== next.paletteId) {
+        this.scene.fog = new THREE.FogExp2(palette.fogColor, 0.011);
+      }
       this.nebula.setPalette(palette);
       this.lines.setTint(palette.lineTint);
       this.particles.setDustColor(palette.dustTint);
@@ -1117,7 +1131,22 @@ export class ConstellationEngine {
 
     const resolvedConnections =
       connections ?? buildLegacySequentialConnections(stars);
-    this.lines.setGraph(positionsById, resolvedConnections);
+
+    let graphSig = `${stars.length}:`;
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      graphSig += `${s.id}@${s.position.x},${s.position.y},${s.position.z};`;
+    }
+    graphSig += `|${resolvedConnections.length}:`;
+    for (let i = 0; i < resolvedConnections.length; i++) {
+      const c = resolvedConnections[i];
+      graphSig += `${c.id}:${c.from}->${c.to};`;
+    }
+
+    if (graphSig !== this.lastGraphSignature) {
+      this.lastGraphSignature = graphSig;
+      this.lines.setGraph(positionsById, resolvedConnections);
+    }
   }
 
   private applyConstellationRootTransform(state: ConstellationSceneState): void {
@@ -1293,7 +1322,11 @@ export class ConstellationEngine {
     }
 
     // Editor mode
-    this.recomputeAdaptiveCameraFrame(false);
+    const frameSig = `${state.composition ?? 'free'}|${this.lastGraphSignature}`;
+    if (frameSig !== this.lastFrameSignature) {
+      this.lastFrameSignature = frameSig;
+      this.recomputeAdaptiveCameraFrame(false);
+    }
     const isEditorTree = state.composition === 'tree';
     const editorCrownId = isEditorTree ? findTreeCrownStarId(state.stars) : null;
 
@@ -1540,7 +1573,11 @@ export class ConstellationEngine {
         return;
       }
 
-      if (e.pointerType === 'mouse') {
+      if (e.pointerType === 'mouse' && !this.isPointerDown) {
+        const now = performance.now();
+        if (now - this.lastHoverPickAt < 36) return;
+        this.lastHoverPickAt = now;
+
         if (this.sealedMode && this.envelope) {
           const hitEnv = this.pickEnvelope(e.clientX, e.clientY);
           if (hitEnv !== this.hoveredEnvelope) {
@@ -1780,7 +1817,7 @@ export class ConstellationEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     if (this.composer && this.bloomPass) {
-      const bloomScale = this.state.lowPerformance ? 0.35 : 0.5;
+      const bloomScale = this.state.lowPerformance ? 0.28 : 0.36;
       this.composer.setSize(width, height);
       this.bloomPass.resolution.set(
         Math.max(1, Math.floor(width * bloomScale)),
@@ -1856,6 +1893,28 @@ export class ConstellationEngine {
     } else {
       this.frameId = requestAnimationFrame(tick);
     }
+  }
+
+  /** Steps the 3D scene by a deterministic dt (seconds) and renders once for offscreen video capture. */
+  public renderManualFrame(dt: number): HTMLCanvasElement | null {
+    if (!this.renderer || this.isDisposed) return null;
+    const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+    this.elapsed += clampedDt;
+    this.stepScene(clampedDt);
+    if (this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+    return this.renderer.domElement;
+  }
+
+  public getManualBirthDuration(): number {
+    return this.birthDuration;
+  }
+
+  public getManualFinalRevealDuration(): number {
+    return this.state.composition === 'tree' ? 8.2 : 4.35;
   }
 
   private stepScene(dt: number): void {

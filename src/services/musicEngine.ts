@@ -324,6 +324,12 @@ export function getMusicTrackBlob(trackId: MusicTrackId): Blob | null {
   return blob;
 }
 
+function resolvePublicAssetUrl(assetPath: string): string {
+  const clean = assetPath.replace(/^\/+/, '');
+  const base = import.meta.env.BASE_URL ?? './';
+  return base.endsWith('/') ? `${base}${clean}` : `${base}/${clean}`;
+}
+
 export interface ResolvedPreviewAudio {
   url: string;
   name: string;
@@ -349,7 +355,7 @@ export async function resolveProjectMusicForPreview(
   const builtin = MUSIC_TRACKS.find((t) => t.id === project.musicTrackId);
   if (builtin?.assetPath) {
     return {
-      url: builtin.assetPath,
+      url: resolvePublicAssetUrl(builtin.assetPath),
       name: builtin.name,
       revokeOnDispose: false,
     };
@@ -394,7 +400,7 @@ export async function resolveProjectMusicForExport(
 
   const builtin = MUSIC_TRACKS.find((t) => t.id === project.musicTrackId);
   if (builtin?.assetPath && builtin.filename) {
-    const response = await fetch(builtin.assetPath);
+    const response = await fetch(resolvePublicAssetUrl(builtin.assetPath));
     if (!response.ok) {
       throw new Error(`Не удалось загрузить встроенный трек ${builtin.name}`);
     }

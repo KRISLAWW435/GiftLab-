@@ -8,6 +8,7 @@ import {
   computeEnvelopeScreenOffsetYPx,
   computeEnvelopeTextTranslateYPx,
   computeTextBlockMarginLeftPct,
+  formatRecipientPhrase,
   isDefaultStarTextStyle,
   resolveCardColors,
   resolveCardTheme,
@@ -32,26 +33,27 @@ import {
   resolveViewportDeviceMode,
   sanitizeConnections,
 } from '../scene/paletteConfig';
-import type {
-  CardDecorMotif,
-  CardThemeCustomColors,
-  CardThemeId,
-  CompositionPresetId,
-  ConstellationAnimationId,
-  ConstellationStar,
-  CosmicPaletteId,
-  DeviceLayoutKey,
-  EnvelopeSettings,
-  GlowColorId,
-  HolidayBackdropId,
-  MessageTextAlign,
-  OccasionId,
-  ProjectDeviceLayouts,
-  RecipientPhase,
-  StarConnection,
-  StarDecorSettings,
-  StarShapeId,
-  StarTextStyle,
+import {
+  isPostcardBuiltinIllustration,
+  type CardDecorMotif,
+  type CardThemeCustomColors,
+  type CardThemeId,
+  type CompositionPresetId,
+  type ConstellationAnimationId,
+  type ConstellationStar,
+  type CosmicPaletteId,
+  type DeviceLayoutKey,
+  type EnvelopeSettings,
+  type GlowColorId,
+  type HolidayBackdropId,
+  type MessageTextAlign,
+  type OccasionId,
+  type ProjectDeviceLayouts,
+  type RecipientPhase,
+  type StarConnection,
+  type StarDecorSettings,
+  type StarShapeId,
+  type StarTextStyle,
 } from '../types/project';
 
 interface StandaloneStar extends ConstellationStar {
@@ -908,7 +910,7 @@ function bootGiftLabRecipient(): void {
 
   const signatureText =
     payload.senderName?.trim() ||
-    (payload.recipientName ? `Для ${payload.recipientName}` : '');
+    formatRecipientPhrase(payload.recipientName);
   const resolvedEnvelope = resolveEnvelopeSettings(payload);
   const sealHex = resolvedEnvelope.sealColor ?? globalGlow.hex;
   const sealCoreHex = resolvedEnvelope.sealColor ?? globalGlow.coreHex;
@@ -1192,10 +1194,11 @@ function bootGiftLabRecipient(): void {
 
   const finaleDecorEl = el('div', 'gl-card-decor gl-hidden');
   const letterHead = el('div', 'gl-letter-head');
+  const formattedRecipient = formatRecipientPhrase(payload.recipientName);
   const letterKicker = el(
     'p',
     `gl-letter-kicker${isMinimalistTheme ? ' gl-minimal-kicker' : ''}`,
-    payload.recipientName ? `Для ${payload.recipientName} · ${payload.title}` : payload.title,
+    formattedRecipient ? `${formattedRecipient} · ${payload.title}` : payload.title,
   );
   letterKicker.style.color = cardColors.badgeColor;
   if (isMinimalistTheme) letterKicker.style.fontFamily = sansFontMeta.cssFamily;
@@ -1363,7 +1366,9 @@ function bootGiftLabRecipient(): void {
       payload.finalTextStyle && !isDefault
         ? style.color
         : payload.cardColors?.textColor ??
-          (payload.cardTheme ? cardColors.textColor : style.color);
+          (payload.cardTheme || payload.occasion === 'new_year'
+            ? cardColors.textColor
+            : style.color);
     const textColor = resolveContrastSafeCardTextColor(rawTextColor, payload, cardColors);
     const shadowMode =
       cardColors.isLightPaper && style.shadow !== 'glow' ? 'none' : style.shadow;
@@ -1699,27 +1704,32 @@ function bootGiftLabRecipient(): void {
     illuLeftSpacer.style.flexGrow = String(illuLeftGrow);
     illuRightSpacer.style.flexGrow = String(illuRightGrow);
 
-    const clampedIlluScale = Math.min(isPortrait ? 1.28 : 1.45, illuLayout.scale);
+    const clampedIlluScale = Math.min(isPortrait ? 1.22 : 1.35, illuLayout.scale);
     const baseIlluPx = isCompactLandscape
-      ? 80
+      ? 74
       : isPortrait
         ? w >= 640
-          ? 156
-          : 118
+          ? 134
+          : Math.min(108, Math.max(84, Math.round(h * 0.135)))
         : w >= 1024
-          ? 196
-          : 158;
+          ? Math.min(152, Math.max(114, Math.round(h * 0.2)))
+          : Math.min(132, Math.max(102, Math.round(h * 0.18)));
     const effectiveIlluPx = Math.round(baseIlluPx * clampedIlluScale);
+    const isPostcardArt =
+      star.illustration.type === 'builtin' && isPostcardBuiltinIllustration(star.illustration.id);
+    illuFrame.classList.toggle('gl-illu-frame-postcard', isPostcardArt);
     illuFrame.style.width = `${effectiveIlluPx}px`;
     illuFrame.style.height = `${effectiveIlluPx}px`;
+    illuFrame.style.maxHeight = isPortrait ? '22vh' : '26vh';
+    illuFrame.style.aspectRatio = '1 / 1';
 
     const imgSettings = star.imageSettings ? resolveStarImageSettings(star) : null;
     if (imgSettings) {
-      illuImg.style.objectFit = imgSettings.fit;
+      illuImg.style.objectFit = isPostcardArt && imgSettings.fit === 'contain' ? 'cover' : imgSettings.fit;
       illuImg.style.transform = `translate(${imgSettings.offsetX}%, ${imgSettings.offsetY}%) scale(${imgSettings.scale})`;
       illuImg.style.transformOrigin = 'center center';
     } else {
-      illuImg.style.objectFit = 'contain';
+      illuImg.style.objectFit = isPostcardArt ? 'cover' : 'contain';
       illuImg.style.transform = '';
     }
 

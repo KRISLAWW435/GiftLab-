@@ -42,6 +42,7 @@ import {
   computeEnvelopeScreenOffsetYPx,
   computeEnvelopeTextTranslateYPx,
   computeTextBlockMarginLeftPct,
+  formatRecipientPhrase,
   resolveCardColors,
   resolveCardTheme,
   resolveContrastSafeCardTextColor,
@@ -854,7 +855,7 @@ export function RecipientView({
 
   const signatureText =
     project.senderName?.trim() ||
-    (project.recipientName ? `Для ${project.recipientName}` : '');
+    formatRecipientPhrase(project.recipientName);
 
   const isLastStar = activeIndex >= totalStars - 1;
   const isPortrait = viewport.height > viewport.width || viewport.width < 540;
@@ -894,16 +895,16 @@ export function RecipientView({
   const illuLayout = resolveEffectiveIllustrationLayout(activeStar ?? undefined, activeDevice);
   const illuLeftGrow = Number(((illuLayout.offsetX + 100) / 200).toFixed(3));
   const illuRightGrow = Number((1 - illuLeftGrow).toFixed(3));
-  const clampedIlluScale = Math.min(isPortrait ? 1.28 : 1.45, illuLayout.scale);
+  const clampedIlluScale = Math.min(isPortrait ? 1.22 : 1.35, illuLayout.scale);
   const baseIlluPx = isCompactLandscape
-    ? 80
+    ? 74
     : isPortrait
       ? viewport.width >= 640
-        ? 156
-        : 118
+        ? 134
+        : Math.min(108, Math.max(84, Math.round(viewport.height * 0.135)))
       : viewport.width >= 1024
-        ? 196
-        : 158;
+        ? Math.min(152, Math.max(114, Math.round(viewport.height * 0.2)))
+        : Math.min(132, Math.max(102, Math.round(viewport.height * 0.18)));
   const effectiveIlluPx = Math.round(baseIlluPx * clampedIlluScale);
 
   const illuYShift = illuLayout.offsetY / 100;
@@ -1805,6 +1806,7 @@ export function RecipientView({
                 <p
                   data-testid="envelope-kicker-text"
                   data-inline-field="envelopeKicker"
+                  style={{ textShadow: '0 1px 8px rgba(4, 6, 18, 0.85)' }}
                   className={`text-xs sm:text-sm text-gl-text-secondary font-medium mb-1 ${
                     editMode ? 'cursor-text rounded-lg px-2 py-0.5 inline-block hover:bg-white/10' : ''
                   }`}
@@ -1841,6 +1843,7 @@ export function RecipientView({
                 <h1
                   data-testid="envelope-headline-text"
                   data-inline-field="envelopeHeadline"
+                  style={{ textShadow: '0 2px 16px rgba(4, 6, 18, 0.88)' }}
                   className={`gl-title-display text-2xl sm:text-4xl font-extrabold text-white leading-tight [text-wrap:balance] ${
                     editMode ? 'cursor-text rounded-xl px-2 py-0.5 hover:bg-white/10' : ''
                   }`}
@@ -1881,6 +1884,7 @@ export function RecipientView({
             ) : (
               <p
                 data-testid="envelope-hint-text"
+                style={{ textShadow: '0 1px 10px rgba(4, 6, 18, 0.9)' }}
                 onClick={
                   editMode
                     ? () => {
@@ -2073,7 +2077,7 @@ export function RecipientView({
                           : `Звезда ${idx + 1} закрыта`
                       }
                       aria-current={isCurrent ? 'step' : undefined}
-                      className={`p-0.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
+                      className={`p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
                         isUnlocked
                           ? 'cursor-pointer hover:scale-110'
                           : 'cursor-default opacity-25'
@@ -2091,7 +2095,10 @@ export function RecipientView({
                 })}
               </div>
 
-              <span className="text-xs font-semibold text-gl-text-secondary tabular-nums whitespace-nowrap">
+              <span
+                className="text-xs font-semibold text-gl-text-secondary tabular-nums whitespace-nowrap"
+                style={{ textShadow: '0 1px 8px rgba(4, 6, 18, 0.9)' }}
+              >
                 {activeIndex + 1} / {totalStars}
               </span>
             </div>
@@ -2281,7 +2288,7 @@ export function RecipientView({
                   cardLayout.customWidthPx ? 'max-w-full' : storyWidthClass
                 } flex flex-col mx-auto rounded-[26px] ${
                   hasExplicitCardTheme
-                    ? `border ${cardColors.isLightPaper ? '' : 'backdrop-blur-2xl gl-card-holo-rim'}`
+                    ? `border ${cardColors.isLightPaper ? '' : 'backdrop-blur-md gl-card-holo-rim'}`
                     : ''
                 } ${
                   editMode
@@ -2291,8 +2298,8 @@ export function RecipientView({
                     : ''
                 }`}
               >
-                {/* 4 Golden/White Corner Scale Handles for Star Card (matching FinalLetterCard) */}
-                {editMode && (
+                {/* 4 Golden/White Corner Scale Handles for Star Card (shown when card frame is selected) */}
+                {editMode && selectedTarget === 'card' && (
                   <>
                     {(
                       [
@@ -2418,6 +2425,8 @@ export function RecipientView({
                             width: `${effectiveIlluPx}px`,
                             height: `${effectiveIlluPx}px`,
                             maxWidth: '100%',
+                            maxHeight: isPortrait ? '22vh' : '26vh',
+                            aspectRatio: '1 / 1',
                           }}
                           className="relative flex items-center justify-center"
                         >
@@ -2803,7 +2812,10 @@ export function RecipientView({
                 </button>
 
                 {/* Unobtrusive Animated Swipe Guidance */}
-                <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-gl-text-secondary/90 text-center px-1 select-none">
+                <div
+                  className="flex items-center justify-center gap-2 text-xs sm:text-sm text-gl-text-secondary/95 text-center px-1 select-none"
+                  style={{ textShadow: '0 1px 10px rgba(4, 6, 18, 0.92)' }}
+                >
                   <span
                     className={`inline-flex items-center ${
                       reducedMotion ? '' : 'animate-nudge-left'

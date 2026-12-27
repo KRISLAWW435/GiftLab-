@@ -225,7 +225,30 @@ export const Constellation3D = forwardRef<Constellation3DHandle, Constellation3D
 
     useEffect(() => {
       engineRef.current?.updateState(sceneState);
-    });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+      paletteId,
+      holidayBackdrop,
+      occasion,
+      globalGlowColor,
+      stars,
+      connections,
+      selectedStarId,
+      selectedConnectionId,
+      pendingLinkStarId,
+      visitedStarIds,
+      interactionMode,
+      recipientPhase,
+      unlockedCount,
+      finaleActive,
+      lowPerformance,
+      reducedMotion,
+      deviceMode,
+      constellationLayout,
+      envelopeSettings,
+      constellationAnimation,
+      composition,
+    ]);
 
     if (force2DFallback || webglUnavailable) {
       return (

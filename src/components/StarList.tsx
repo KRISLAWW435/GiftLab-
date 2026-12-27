@@ -1,4 +1,5 @@
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import { StarShapePreview } from '../assets/shapePreviews';
 import {
   GLOW_COLORS,
@@ -32,11 +33,17 @@ export function StarList({
   onAddStar,
   onRemoveStar,
 }: StarListProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const canAddMore = stars.length < MAX_STARS;
   const canDelete = stars.length > 5;
 
+  useEffect(() => {
+    setConfirmDeleteId(null);
+  }, [selectedStarId, stars.length]);
+
   if (layout === 'strip') {
     const activeStar = stars.find((s) => s.id === selectedStarId) ?? stars[0];
+    const isConfirmingActive = Boolean(activeStar && confirmDeleteId === activeStar.id);
 
     return (
       <div className="border-b border-white/10 bg-[#070512]/60 px-3 py-2 space-y-2 shrink-0">
@@ -49,22 +56,46 @@ export function StarList({
 
           <div className="flex items-center gap-1.5 shrink-0">
             {canDelete && activeStar && (
-              <button
-                type="button"
-                onClick={() => onRemoveStar(activeStar.id)}
-                title="Удалить выбранную звезду"
-                aria-label="Удалить выбранную звезду"
-                className="gl-btn-icon !min-w-[32px] !min-h-[32px] !w-8 !h-8 !p-0 text-gl-text-muted hover:text-rose-300 hover:border-rose-400/35"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              isConfirmingActive ? (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="confirm-delete-star-strip"
+                    onClick={() => {
+                      onRemoveStar(activeStar.id);
+                      setConfirmDeleteId(null);
+                    }}
+                    className="min-h-[36px] rounded-xl bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Удалить?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    aria-label="Отменить удаление"
+                    className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(activeStar.id)}
+                  title="Удалить выбранную звезду"
+                  aria-label="Удалить выбранную звезду"
+                  className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0 text-gl-text-muted hover:text-rose-300 hover:border-rose-400/35"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )
             )}
             <button
               type="button"
               onClick={onAddStar}
               disabled={!canAddMore}
               title={canAddMore ? 'Добавить звезду' : `Максимум ${MAX_STARS} звёзд`}
-              className="gl-btn-primary !min-h-[32px] !px-2.5 !py-1 text-xs shrink-0"
+              className="gl-btn-primary !min-h-[36px] !px-3 !py-1 text-xs shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Добавить</span>
@@ -86,7 +117,7 @@ export function StarList({
                 data-selected={isSelected}
                 onClick={() => onSelectStar(star.id)}
                 title={star.title.trim() || `Звезда ${idx + 1}`}
-                className="gl-choice px-2 py-1.5 flex items-center gap-1.5 shrink-0"
+                className="gl-choice min-h-[36px] px-2.5 py-1.5 flex items-center gap-1.5 shrink-0"
               >
                 <StarShapePreview
                   shape={shape}
@@ -127,7 +158,7 @@ export function StarList({
           onClick={onAddStar}
           disabled={!canAddMore}
           title={canAddMore ? 'Добавить звезду' : `Максимум ${MAX_STARS} звёзд`}
-          className="gl-btn-primary !min-h-[30px] !px-2 !py-1 text-[11px] shrink-0"
+          className="gl-btn-primary !min-h-[32px] !px-2.5 !py-1 text-[11px] shrink-0"
         >
           <Plus className="w-3 h-3" />
           <span>Добавить</span>
@@ -140,6 +171,7 @@ export function StarList({
           const complete = isStarComplete(star);
           const glowCfg = GLOW_COLORS[resolveStarGlowHex(star, globalGlowColor)];
           const shape = resolveStarShape(star);
+          const isConfirming = confirmDeleteId === star.id;
 
           return (
             <div
@@ -186,15 +218,39 @@ export function StarList({
               </button>
 
               {canDelete && (
-                <button
-                  type="button"
-                  onClick={() => onRemoveStar(star.id)}
-                  title="Удалить звезду"
-                  aria-label={`Удалить ${star.title.trim() || `звезду ${idx + 1}`}`}
-                  className="gl-btn-icon !min-w-[26px] !min-h-[26px] !w-[26px] !h-[26px] !p-0 border-transparent bg-transparent text-gl-text-muted hover:text-rose-300 hover:bg-rose-500/15 hover:border-rose-400/30 shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+                isConfirming ? (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`confirm-delete-star-${idx}`}
+                      onClick={() => {
+                        onRemoveStar(star.id);
+                        setConfirmDeleteId(null);
+                      }}
+                      className="min-h-[32px] rounded-lg bg-rose-600 hover:bg-rose-500 px-2 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      Да
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      aria-label="Отменить удаление"
+                      className="gl-btn-icon !min-w-[32px] !min-h-[32px] !w-8 !h-8 !p-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(star.id)}
+                    title="Удалить звезду"
+                    aria-label={`Удалить ${star.title.trim() || `звезду ${idx + 1}`}`}
+                    className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0 border-transparent bg-transparent text-gl-text-muted hover:text-rose-300 hover:bg-rose-500/15 hover:border-rose-400/30 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )
               )}
             </div>
           );

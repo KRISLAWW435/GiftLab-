@@ -476,7 +476,7 @@ function StudioApp() {
 
   return (
     <div className="relative min-h-screen w-full">
-      <CosmicBackdrop paletteId={backdropPaletteId} />
+      <CosmicBackdrop paletteId={backdropPaletteId} paused={screen !== 'start'} />
       <div className="relative z-10">
         {screen === 'preview' && activeProject ? (
           <PreviewWorkspace

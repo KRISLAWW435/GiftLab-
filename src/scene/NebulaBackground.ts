@@ -75,13 +75,9 @@ export class NebulaBackground {
         }
 
         float fbm(vec3 p) {
-          float v = 0.0;
-          float a = 0.5;
-          for (int i = 0; i < 3; i++) {
-            v += a * noise(p);
-            p = p * 2.04 + vec3(1.7, 9.2, 3.1);
-            a *= 0.5;
-          }
+          float v = 0.55 * noise(p);
+          p = p * 2.04 + vec3(1.7, 9.2, 3.1);
+          v += 0.30 * noise(p);
           return v;
         }
 
@@ -93,8 +89,8 @@ export class NebulaBackground {
           vec3 driftA = dir * 2.3 + vec3(uTime * 0.015, -uTime * 0.008, uTime * 0.01);
           vec3 driftB = dir * 3.1 + vec3(-uTime * 0.012, uTime * 0.011, -uTime * 0.009);
 
-          float cloudA = smoothstep(0.36, 0.85, fbm(driftA));
-          float cloudB = smoothstep(0.42, 0.88, fbm(driftB));
+          float cloudA = smoothstep(0.32, 0.78, fbm(driftA));
+          float cloudB = smoothstep(0.38, 0.86, noise(driftB));
 
           // Subtle diagonal cosmic depth band
           float band = exp(-pow((dir.y * 0.75 - dir.x * 0.48 + 0.08) * 2.4, 2.0));

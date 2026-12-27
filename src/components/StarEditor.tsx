@@ -14,7 +14,11 @@ import {
   Shapes,
   Sparkles,
 } from 'lucide-react';
-import { BUILTIN_ILLUSTRATIONS, BuiltinIllustration } from '../assets/illustrations';
+import {
+  BUILTIN_ILLUSTRATIONS,
+  BuiltinIllustration,
+  getOrderedBuiltinIllustrations,
+} from '../assets/illustrations';
 import { StarShapePreview } from '../assets/shapePreviews';
 import {
   DEFAULT_STAR_IMAGE_SETTINGS,
@@ -26,11 +30,14 @@ import {
 import {
   ORDERED_SHAPE_IDS,
   SHAPE_DISPLAY_META,
+  getDefaultIllustrationForShape,
+  getShapeDefaultMessage,
   getShapeNameSuggestions,
   getStarMessageSuggestions,
   getToneBadgeLabel,
   isPresetOrSuggestedMessage,
   isPresetOrSuggestedTitle,
+  pickUnusedShapeName,
 } from '../scene/starSuggestions';
 import { saveImageBlob } from '../services/database';
 import { processUploadedImage } from '../services/imageProcessor';
@@ -42,6 +49,7 @@ import {
   type StarIllustrationRef,
   type StarImageFitMode,
   type StarImageSettings,
+  type StarShapeId,
 } from '../types/project';
 import { StarIllustrationView } from './StarIllustrationView';
 
@@ -53,6 +61,7 @@ interface StarEditorProps {
   recipientName?: string;
   star: ConstellationStar;
   starIndex: number;
+  existingStars?: ConstellationStar[];
   globalGlowColor: GlowColorId;
   requestedSection?: { key: number; section: StarEditorSection } | null;
   onChange: (patch: Partial<ConstellationStar>) => void;
@@ -64,6 +73,7 @@ export function StarEditor({
   recipientName,
   star,
   starIndex,
+  existingStars = [],
   globalGlowColor,
   requestedSection = null,
   onChange,
@@ -152,6 +162,32 @@ export function StarEditor({
     onChange({
       imageSettings: { ...DEFAULT_STAR_IMAGE_SETTINGS },
     });
+  };
+
+  const handleSelectShape = (nextShape: StarShapeId) => {
+    if (nextShape === currentShape) return;
+    const patch: Partial<ConstellationStar> = { shape: nextShape };
+    const occupied = existingStars
+      .filter((s) => s.id !== star.id)
+      .map((s) => s.title);
+
+    if (isPresetOrSuggestedTitle(star.title)) {
+      patch.title = pickUnusedShapeName(nextShape, occasion, recipientName, occupied);
+      patch.isDraft = false;
+    }
+    if (isPresetOrSuggestedMessage(star.message)) {
+      patch.message = getShapeDefaultMessage(nextShape, occasion, recipientName);
+      patch.isDraft = false;
+    }
+    if (star.illustration.type === 'builtin') {
+      patch.illustration = {
+        type: 'builtin',
+        id: getDefaultIllustrationForShape(nextShape, occasion),
+      };
+    }
+    setPendingTitleConfirm(null);
+    setPendingMessageConfirm(null);
+    onChange(patch);
   };
 
   const handleSelectTitleSuggestion = (suggestedTitle: string) => {
@@ -342,7 +378,7 @@ export function StarEditor({
                       type="button"
                       data-selected={active}
                       data-testid={`shape-card-${shapeId}`}
-                      onClick={() => onChange({ shape: shapeId })}
+                      onClick={() => handleSelectShape(shapeId)}
                       className={`gl-choice relative rounded-xl p-2 transition-all ${
                         isLastOdd
                           ? 'col-span-3 min-h-[48px] flex flex-row items-center justify-center gap-2'
@@ -695,7 +731,7 @@ export function StarEditor({
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                {BUILTIN_ILLUSTRATIONS.map((item) => {
+                {getOrderedBuiltinIllustrations(occasion).map((item) => {
                   const active =
                     star.illustration.type === 'builtin' && star.illustration.id === item.id;
                   return (
@@ -707,10 +743,10 @@ export function StarEditor({
                       onClick={() =>
                         onChange({ illustration: { type: 'builtin', id: item.id } })
                       }
-                      className="gl-choice min-h-[78px] p-2 flex flex-col items-center justify-center gap-1"
+                      className="gl-choice min-h-[82px] p-1.5 flex flex-col items-center justify-center gap-1"
                     >
-                      <div className="w-10 h-10 flex items-center justify-center">
-                        <BuiltinIllustration id={item.id} className="w-full h-full object-contain" />
+                      <div className="w-11 h-11 aspect-square rounded-lg overflow-hidden flex items-center justify-center shrink-0">
+                        <BuiltinIllustration id={item.id} className="w-full h-full object-cover" />
                       </div>
                       <span className="text-[10px] font-medium text-gl-text text-center leading-tight line-clamp-2">
                         {item.name}
@@ -761,10 +797,10 @@ export function StarEditor({
               {uploadError && <p className="text-xs text-rose-300">{uploadError}</p>}
             </div>
 
-            {/* 3. Кадрирование картинки */}
+            {/* 3. Как показать фото */}
             <div className="space-y-3 pt-2 border-t border-white/10">
               <div className="flex items-center justify-between gap-2">
-                <span className="gl-label">Кадрирование картинки</span>
+                <span className="gl-label">Как показать фото</span>
                 <button
                   type="button"
                   data-testid="star-crop-reset-btn"
@@ -783,7 +819,7 @@ export function StarEditor({
                   onPointerMove={handlePreviewPointerMove}
                   onPointerUp={handlePreviewPointerUp}
                   onPointerCancel={handlePreviewPointerUp}
-                  title="Потяните картинку внутри рамки для смещения"
+                  title="Потяни картинку внутри рамки для смещения"
                   className="relative w-20 h-20 shrink-0 rounded-xl border border-white/15 bg-gl-input overflow-hidden cursor-grab active:cursor-grabbing touch-none"
                 >
                   <StarIllustrationView
@@ -801,8 +837,8 @@ export function StarEditor({
                   <div className="grid grid-cols-2 gap-1.5">
                     {(
                       [
-                        { id: 'cover', label: 'Заполнить', icon: Maximize },
-                        { id: 'contain', label: 'Вписать', icon: Minimize },
+                        { id: 'cover', label: 'На всю рамку', icon: Maximize },
+                        { id: 'contain', label: 'Целиком', icon: Minimize },
                       ] as Array<{
                         id: StarImageFitMode;
                         label: string;

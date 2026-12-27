@@ -20,6 +20,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import type {
@@ -33,6 +34,11 @@ import {
   layoutStarsOnTreeSpiral,
   makeConnectionId,
 } from '../scene/paletteConfig';
+import {
+  getDefaultIllustrationForShape,
+  getShapeDefaultMessage,
+  pickUnusedShapeName,
+} from '../scene/starSuggestions';
 import {
   MAX_STARS,
   canExportProject,
@@ -94,9 +100,9 @@ const WORKSHOP_STEPS: WorkshopStepMeta[] = [
 
 const STEP_KID_GUIDANCE: Record<WorkshopStepId, string> = {
   stars: 'Шаг 1 из 4: напиши короткие пожелания для каждой звезды или выбери готовую подсказку.',
-  constellation: 'Шаг 2 из 4: выбери форму (например, Ёлку или Снежинку) и посмотри магию появления.',
-  card: 'Шаг 3 из 4: выбери стиль открытки и подпиши, от кого этот подарок.',
-  preview: 'Шаг 4 из 4: проверь подарок глазами получателя и скачай архив!',
+  constellation: 'Шаг 2 из 4: выбери форму (например, Ёлку или Снежинку), фон и музыку.',
+  card: 'Шаг 3 из 4: настрой конверт, стиль открытки и подпиши, от кого этот подарок.',
+  preview: 'Шаг 4 из 4: проверь подарок глазами получателя и скачай его!',
 };
 
 export function EditorLayout({
@@ -107,6 +113,47 @@ export function EditorLayout({
 }: EditorLayoutProps) {
   const sceneRef = useRef<Constellation3DHandle | null>(null);
   const jumpNonceRef = useRef(1);
+  const undoStackRef = useRef<ConstellationProject[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const lastMutationAtRef = useRef(0);
+  const isUndoingRef = useRef(false);
+  const projectRef = useRef(project);
+  projectRef.current = project;
+
+  useEffect(() => {
+    undoStackRef.current = [];
+    setUndoCount(0);
+    lastMutationAtRef.current = 0;
+  }, [project.id]);
+
+  const commitProjectUpdate = (
+    updater: (prev: ConstellationProject) => ConstellationProject,
+    immediate = false,
+  ) => {
+    const now = Date.now();
+    if (!isUndoingRef.current && (immediate || now - lastMutationAtRef.current > 850)) {
+      undoStackRef.current = [...undoStackRef.current.slice(-11), projectRef.current];
+      setUndoCount(undoStackRef.current.length);
+    }
+    lastMutationAtRef.current = now;
+    onUpdateProject(updater);
+  };
+
+  const handleUndo = () => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0) return;
+    const previous = stack[stack.length - 1];
+    undoStackRef.current = stack.slice(0, -1);
+    setUndoCount(undoStackRef.current.length);
+    isUndoingRef.current = true;
+    onUpdateProject(() => previous);
+    if (!previous.stars.some((s) => s.id === selectedStarId) && previous.stars[0]) {
+      setSelectedStarId(previous.stars[0].id);
+    }
+    window.setTimeout(() => {
+      isUndoingRef.current = false;
+    }, 0);
+  };
 
   const [selectedStarId, setSelectedStarId] = useState<string>(
     project.stars[0]?.id ?? '',
@@ -338,7 +385,7 @@ export function EditorLayout({
     starId: string,
     patch: Partial<ConstellationStar>,
   ) => {
-    onUpdateProject((prev) => ({
+    commitProjectUpdate((prev) => ({
       ...prev,
       stars: prev.stars.map((s) =>
         s.id === starId ? mergeStarDevicePatch(s, patch) : s,
@@ -347,7 +394,7 @@ export function EditorLayout({
   };
 
   const handleCardPatchProject = (patch: Partial<ConstellationProject>) => {
-    onUpdateProject((prev) => mergeProjectDevicePatch(prev, patch));
+    commitProjectUpdate((prev) => mergeProjectDevicePatch(prev, patch));
   };
 
   const handleSelectStarFromList = (starId: string) => {
@@ -397,13 +444,16 @@ export function EditorLayout({
 
     const fromId = pendingLinkStarId;
     const newConnId = makeConnectionId(fromId, starId);
-    onUpdateProject((prev) => ({
-      ...prev,
-      connections: [
-        ...prev.connections,
-        { id: newConnId, from: fromId, to: starId },
-      ],
-    }));
+    commitProjectUpdate(
+      (prev) => ({
+        ...prev,
+        connections: [
+          ...prev.connections,
+          { id: newConnId, from: fromId, to: starId },
+        ],
+      }),
+      true,
+    );
     setPendingLinkStarId(null);
     setSelectedStarId(starId);
     setConnectNotice(null);
@@ -418,10 +468,13 @@ export function EditorLayout({
   };
 
   const handleDeleteConnection = (connectionId: string) => {
-    onUpdateProject((prev) => ({
-      ...prev,
-      connections: prev.connections.filter((c) => c.id !== connectionId),
-    }));
+    commitProjectUpdate(
+      (prev) => ({
+        ...prev,
+        connections: prev.connections.filter((c) => c.id !== connectionId),
+      }),
+      true,
+    );
     if (selectedConnectionId === connectionId) {
       setSelectedConnectionId(null);
     }
@@ -432,7 +485,7 @@ export function EditorLayout({
     if (tutorialOpen && tutorialStep === 'practice') {
       setPracticeMovedStar(true);
     }
-    onUpdateProject((prev) => ({
+    commitProjectUpdate((prev) => ({
       ...prev,
       stars: prev.stars.map((s) => (s.id === starId ? { ...s, position } : s)),
     }));
@@ -440,7 +493,7 @@ export function EditorLayout({
 
   const handleUpdateStar = (patch: Partial<ConstellationStar>) => {
     if (!activeStar) return;
-    onUpdateProject((prev) => ({
+    commitProjectUpdate((prev) => ({
       ...prev,
       stars: prev.stars.map((s) =>
         s.id === activeStar.id ? { ...s, ...patch } : s,
@@ -451,41 +504,75 @@ export function EditorLayout({
   const handleAddStar = () => {
     if (project.stars.length >= MAX_STARS) return;
     const idx = project.stars.length;
-    const isTree = project.composition === 'tree';
+    const isHoliday =
+      project.occasion === 'new_year' ||
+      project.composition === 'tree' ||
+      project.composition === 'snowflake';
     const position = computeNextStarSpawnPosition(project.stars, idx);
 
-    const holidayShapes: ConstellationStar['shape'][] = [
-      'snowflake',
-      'ornament',
-      'gift',
-      'bell',
-      'lantern',
-      'candy',
-    ];
-    const holidayGlows: ConstellationStar['glowColor'][] = [
-      'turquoise',
-      'pink',
-      'gold',
-      'blue',
-      'lilac',
-      'pink',
-    ];
+    const candidateShapes: ConstellationStar['shape'][] = isHoliday
+      ? ['snowflake', 'ornament', 'gift', 'bell', 'lantern', 'candy', 'spark']
+      : project.composition === 'heart'
+        ? ['heart', 'star', 'spark']
+        : project.composition === 'flower'
+          ? ['flower', 'star', 'spark']
+          : ['star', 'comet', 'planet', 'moon', 'flower', 'heart', 'spark'];
+
+    const usageCounts = new Map<ConstellationStar['shape'], number>();
+    for (const s of project.stars) {
+      usageCounts.set(s.shape, (usageCounts.get(s.shape) ?? 0) + 1);
+    }
+    const nextShape = candidateShapes.reduce((best, cand) =>
+      (usageCounts.get(cand) ?? 0) < (usageCounts.get(best) ?? 0) ? cand : best,
+    );
+
+    const shapeGlowMap: Record<ConstellationStar['shape'], ConstellationStar['glowColor']> = {
+      star: 'gold',
+      heart: 'pink',
+      flower: 'lilac',
+      moon: 'gold',
+      comet: 'turquoise',
+      planet: 'blue',
+      spark: 'turquoise',
+      snowflake: 'turquoise',
+      ornament: 'pink',
+      gift: 'gold',
+      bell: 'gold',
+      lantern: 'lilac',
+      candy: 'pink',
+    };
+
+    const occupiedTitles = project.stars.map((s) => s.title);
+    const nextTitle = pickUnusedShapeName(
+      nextShape,
+      project.occasion,
+      project.recipientName,
+      occupiedTitles,
+    );
+    const nextMessage = getShapeDefaultMessage(
+      nextShape,
+      project.occasion,
+      project.recipientName,
+    );
+    const nextIllustrationId = getDefaultIllustrationForShape(
+      nextShape,
+      project.occasion,
+    );
 
     const newStar: ConstellationStar = {
       id: `star_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       order: idx,
-      title: `Звезда ${idx + 1}`,
-      message: '',
-      illustration: { type: 'builtin', id: 'comet' },
-      shape: isTree ? holidayShapes[idx % holidayShapes.length] : 'star',
-      glowColor: isTree ? holidayGlows[idx % holidayGlows.length] : 'inherit',
+      title: nextTitle,
+      message: nextMessage,
+      illustration: { type: 'builtin', id: nextIllustrationId },
+      shape: nextShape,
+      glowColor: isHoliday ? shapeGlowMap[nextShape] ?? 'gold' : 'inherit',
       position,
-      isDraft: true,
+      isDraft: false,
     };
 
-    onUpdateProject((prev) => {
+    commitProjectUpdate((prev) => {
       if (prev.composition === 'tree') {
-        // Keep the crown star strictly on top and distribute the new ornament cleanly on the spiral!
         const crownId = findTreeCrownStarId(prev.stars) ?? undefined;
         const nextStars = layoutStarsOnTreeSpiral([...prev.stars, newStar], crownId);
         return { ...prev, stars: nextStars };
@@ -494,12 +581,12 @@ export function EditorLayout({
         ...prev,
         stars: [...prev.stars, newStar],
       };
-    });
+    }, true);
     setSelectedStarId(newStar.id);
-    if (activeStep !== 'stars') {
+    if (activeStep !== 'stars' && activeStep !== 'constellation') {
       setStarsCenterView('3d');
       goToStep('stars');
-    } else if (starsCenterView === 'card') {
+    } else if (activeStep === 'stars' && starsCenterView === 'card') {
       syncStarCardPreview(idx);
     }
   };
@@ -524,7 +611,7 @@ export function EditorLayout({
       }
     }
 
-    onUpdateProject((prev) => {
+    commitProjectUpdate((prev) => {
       const filtered = prev.stars
         .filter((s) => s.id !== starId)
         .map((s, idx) => ({ ...s, order: idx }));
@@ -534,7 +621,7 @@ export function EditorLayout({
       const nextStars =
         prev.composition === 'tree' ? layoutStarsOnTreeSpiral(filtered) : filtered;
       return { ...prev, stars: nextStars, connections: nextConnections };
-    });
+    }, true);
   };
 
   const starTitleById = new Map(
@@ -554,7 +641,8 @@ export function EditorLayout({
 
   const stepCompleted: Record<WorkshopStepId, boolean> = {
     stars: project.stars.length >= 5 && project.stars.every(isStarComplete),
-    constellation: project.connections.length > 0,
+    constellation:
+      project.connections.length > 0 || project.composition === 'tree',
     card: hasTitle && hasFinalMessage,
     preview: readyToExport,
   };
@@ -664,8 +752,21 @@ export function EditorLayout({
               </div>
             </nav>
 
-            {/* Right: Preview + Download ZIP */}
+            {/* Right: Undo + Preview + Download */}
             <div className="order-2 lg:order-3 flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="workshop-undo-btn"
+                onClick={handleUndo}
+                disabled={undoCount === 0}
+                title={undoCount > 0 ? 'Отменить последнее действие' : 'Нечего отменять'}
+                aria-label="Отменить последнее действие"
+                className="gl-btn-secondary !min-h-[32px] !px-2 sm:!px-2.5 !py-1 text-xs text-gl-text disabled:opacity-40"
+              >
+                <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">Отменить</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => goToStep('preview')}
@@ -679,19 +780,19 @@ export function EditorLayout({
               <button
                 type="button"
                 onClick={() => setShowExport(true)}
-                title="Скачать подарок в ZIP"
+                title="Скачать подарок"
                 className="gl-btn-primary !min-h-[32px] !px-3 !py-1 text-xs"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Скачать ZIP</span>
-                <span className="sm:hidden">ZIP</span>
+                <span className="hidden sm:inline">Скачать</span>
+                <span className="sm:hidden">Файл</span>
               </button>
             </div>
           </div>
         </header>
       )}
 
-      {/* Main Workspace: Embedded Preview on Step 5 OR strict 3-Column Flex (Left Stars | Center Stage | Right Step Panel) */}
+      {/* Main Workspace: Embedded Preview on Step 4 OR 3-Column Flex (Left Stars | Center Stage | Right Step Panel) */}
       <div className="flex-1 min-h-0 flex flex-col md:flex-row relative overflow-hidden">
         {activeStep === 'preview' ? (
           <div
@@ -704,6 +805,7 @@ export function EditorLayout({
               saveState={saveState}
               returnLabel="Вернуться к редактированию"
               onExitPreview={() => goToStep(lastEditStep)}
+              onExport={() => setShowExport(true)}
             />
           </div>
         ) : (
@@ -745,8 +847,8 @@ export function EditorLayout({
                   mobilePane === 'scene' ? 'flex' : 'hidden'
                 } md:flex flex-1 min-w-0 min-h-0 relative flex-col bg-transparent`}
               >
-                <div className="shrink-0 border-b border-white/10 bg-black/25 backdrop-blur-md px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2">
-                  <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto">
+                <div className="shrink-0 border-b border-white/10 bg-black/25 backdrop-blur-md pl-2.5 pr-2 py-1.5 flex items-center justify-between gap-2">
+                  <div className="flex-1 min-w-0 flex items-center gap-1">
                     <button
                       type="button"
                       data-testid="card-stage-envelope-btn"
@@ -758,23 +860,25 @@ export function EditorLayout({
                       <span>Конверт</span>
                     </button>
 
-                    {project.stars.map((s, idx) => {
-                      const active =
-                        cardIframePhase === 'starStory' && cardIframeStarIndex === idx;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          data-testid={`card-stage-star-${idx}`}
-                          data-selected={active}
-                          onClick={() => handleCardSelectTargetView('starStory', idx)}
-                          title={s.title || `Звезда ${idx + 1}`}
-                          className="gl-choice px-2 py-1 text-[11px] font-semibold shrink-0 tabular-nums"
-                        >
-                          ★ {idx + 1}
-                        </button>
-                      );
-                    })}
+                    <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto">
+                      {project.stars.map((s, idx) => {
+                        const active =
+                          cardIframePhase === 'starStory' && cardIframeStarIndex === idx;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            data-testid={`card-stage-star-${idx}`}
+                            data-selected={active}
+                            onClick={() => handleCardSelectTargetView('starStory', idx)}
+                            title={s.title || `Звезда ${idx + 1}`}
+                            className="gl-choice px-2 py-1 text-[11px] font-semibold shrink-0 tabular-nums"
+                          >
+                            ★ {idx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
 
                     <button
                       type="button"
@@ -791,7 +895,7 @@ export function EditorLayout({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <div
                       role="group"
                       aria-label="Экран открытки"
@@ -869,7 +973,7 @@ export function EditorLayout({
                 } md:flex flex-1 min-w-0 min-h-0 relative flex-col bg-transparent`}
               >
                 {activeStep === 'stars' && (
-                  <div className="shrink-0 border-b border-white/10 bg-black/25 backdrop-blur-md px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2">
+                  <div className="shrink-0 border-b border-white/10 bg-black/25 backdrop-blur-md pl-2.5 pr-2 py-1.5 flex items-center justify-between gap-2">
                     <div
                       role="group"
                       aria-label="Режим предпросмотра этапа звёзд"
@@ -896,13 +1000,13 @@ export function EditorLayout({
                         }}
                         className="gl-tab !min-h-[30px] !px-2.5 text-xs inline-flex items-center gap-1.5"
                       >
-                        <Mail className="w-3.5 h-3.5 shrink-0" />
-                        <span>Карточка звезды</span>
+                        <Mail className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        <span>Открытка звезды</span>
                       </button>
                     </div>
 
                     {starsCenterView === 'card' && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <div
                           role="group"
                           aria-label="Экран карточки звезды"
@@ -997,7 +1101,11 @@ export function EditorLayout({
                       onSelectConnection={handleSelectConnection}
                       onMoveStar={handleMoveStar}
                       onDragStar={(starId, position, isDepthDrag) =>
-                        setDragReadout({ starId, position, isDepthDrag })
+                        setDragReadout((prev) =>
+                          prev && prev.starId === starId && prev.isDepthDrag === isDepthDrag
+                            ? prev
+                            : { starId, position, isDepthDrag },
+                        )
                       }
                       onDragEnd={() => setDragReadout(null)}
                       onCameraOrbit={() => {
@@ -1231,6 +1339,7 @@ export function EditorLayout({
                         recipientName={project.recipientName}
                         star={activeStar}
                         starIndex={activeStarIndex}
+                        existingStars={project.stars}
                         globalGlowColor={project.globalGlowColor}
                         requestedSection={requestedStarSection}
                         onChange={handleUpdateStar}
@@ -1270,7 +1379,7 @@ export function EditorLayout({
                       onPatchProject={handleCardPatchProject}
                       onPatchStar={handleCardPatchStar}
                       onResetDeviceLayout={(nextProject) =>
-                        onUpdateProject(() => nextProject)
+                        commitProjectUpdate(() => nextProject, true)
                       }
                     />
                   )}
@@ -1282,7 +1391,7 @@ export function EditorLayout({
                       selectedConnectionId={selectedConnectionId}
                       reducedMotion={reducedMotion}
                       onChange={(patch) =>
-                        onUpdateProject((prev) => ({ ...prev, ...patch }))
+                        commitProjectUpdate((prev) => ({ ...prev, ...patch }), true)
                       }
                       onSelectConnection={handleSelectConnection}
                       onDeleteConnection={handleDeleteConnection}

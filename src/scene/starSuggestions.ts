@@ -1,5 +1,11 @@
-import type { OccasionId, StarShapeId } from '../types/project';
-import { EXTRA_OCCASION_IDEAS, OCCASION_PRESETS, STAR_IDEAS_BY_OCCASION } from './paletteConfig';
+import type { BuiltinIllustrationId, OccasionId, StarShapeId } from '../types/project';
+import {
+  EXTRA_HOLIDAY_STAR_FILLERS,
+  EXTRA_OCCASION_IDEAS,
+  EXTRA_UNIVERSAL_STAR_FILLERS,
+  OCCASION_PRESETS,
+  STAR_IDEAS_BY_OCCASION,
+} from './paletteConfig';
 
 export type RecipientTone =
   | 'mom'
@@ -60,7 +66,7 @@ export const SHAPE_DISPLAY_META: Record<StarShapeId, ShapeDisplayMeta> = {
   ornament: {
     id: 'ornament',
     label: 'Ёлочный шар',
-    shortLabel: 'Шар',
+    shortLabel: 'Ёлочный шар',
   },
   gift: {
     id: 'gift',
@@ -348,6 +354,51 @@ export function getShapeNameSuggestions(
   return unique.slice(0, 6);
 }
 
+export function pickUnusedShapeName(
+  shape: StarShapeId,
+  occasion: OccasionId,
+  recipientName?: string,
+  occupiedTitles: string[] = [],
+): string {
+  const suggestions = getShapeNameSuggestions(shape, occasion, recipientName);
+  const used = new Set(occupiedTitles.map((t) => t.trim().toLowerCase()).filter(Boolean));
+  const free = suggestions.find((name) => !used.has(name.trim().toLowerCase()));
+  return free ?? suggestions[0] ?? 'Волшебная звезда';
+}
+
+export function getDefaultIllustrationForShape(
+  shape: StarShapeId,
+  occasion?: OccasionId,
+): BuiltinIllustrationId {
+  switch (shape) {
+    case 'gift':
+      return 'ny_gift';
+    case 'ornament':
+      return 'ny_ornament';
+    case 'snowflake':
+      return 'ny_snowflake';
+    case 'lantern':
+      return 'ny_lantern';
+    case 'bell':
+    case 'candy':
+      return 'ny_bell_candy';
+    case 'heart':
+      return 'heart';
+    case 'flower':
+      return 'flower';
+    case 'moon':
+      return 'moon';
+    case 'comet':
+      return 'comet';
+    case 'planet':
+      return 'planet';
+    case 'spark':
+    case 'star':
+    default:
+      return occasion === 'new_year' ? 'ny_star' : 'comet';
+  }
+}
+
 export interface StarMessageSuggestion {
   id: string;
   tag: string;
@@ -579,6 +630,22 @@ const TONE_MESSAGES: Record<RecipientTone, StarMessageSuggestion[]> = {
   ],
 };
 
+export function getShapeDefaultMessage(
+  shape: StarShapeId,
+  occasion: OccasionId,
+  _recipientName?: string,
+): string {
+  if ((shape === 'star' || shape === 'spark') && occasion === 'new_year') {
+    return shape === 'star'
+      ? 'Загадывай самую смелую мечту — эта новогодняя звезда поможет ей сбыться!'
+      : 'Пусть каждый зимний день дарит маленькое чудо и повод улыбнуться!';
+  }
+  if (shape === 'candy' && occasion !== 'new_year') {
+    return 'Желаю, чтобы каждый день был таким же ярким, сладким и весёлым, как этот леденец!';
+  }
+  return (SHAPE_MESSAGE_FLAIR[shape] ?? SHAPE_MESSAGE_FLAIR.star).text;
+}
+
 export function getStarMessageSuggestions(
   occasion: OccasionId,
   recipientName: string | undefined,
@@ -586,21 +653,38 @@ export function getStarMessageSuggestions(
 ): StarMessageSuggestion[] {
   const tone = detectRecipientTone(occasion, recipientName);
   const primary = TONE_MESSAGES[tone] ?? TONE_MESSAGES.warm;
-  const shapeFlair = SHAPE_MESSAGE_FLAIR[shape] ?? SHAPE_MESSAGE_FLAIR.star;
-  return [...primary, shapeFlair];
+  const baseFlair = SHAPE_MESSAGE_FLAIR[shape] ?? SHAPE_MESSAGE_FLAIR.star;
+  const shapeFlair: StarMessageSuggestion = {
+    ...baseFlair,
+    text: getShapeDefaultMessage(shape, occasion, recipientName),
+  };
+  return [shapeFlair, ...primary];
 }
 
-const KNOWN_TITLES = new Set<string>();
-const KNOWN_MESSAGES = new Set<string>();
+const KNOWN_TITLES = new Set<string>([
+  'Звезда-макушка',
+  'Новогодняя звезда',
+  'Фонарик уюта',
+]);
+const KNOWN_MESSAGES = new Set<string>([
+  'Загадывай самую смелую мечту — эта главная звезда поможет ей сбыться!',
+  'Загадывай самую смелую мечту — эта новогодняя звезда поможет ей сбыться!',
+  'Пусть каждый зимний день дарит маленькое чудо и повод улыбнуться!',
+  'Желаю, чтобы каждый день был таким же ярким, сладким и весёлым, как этот леденец!',
+]);
 
 function ensureKnownSetsBuilt() {
-  if (KNOWN_TITLES.size > 0) return;
+  if (KNOWN_TITLES.size > 3) return;
 
   for (const preset of OCCASION_PRESETS) {
     for (const st of preset.starterStars) {
       KNOWN_TITLES.add(st.title.trim());
       KNOWN_MESSAGES.add(st.message.trim());
     }
+  }
+  for (const filler of [...EXTRA_HOLIDAY_STAR_FILLERS, ...EXTRA_UNIVERSAL_STAR_FILLERS]) {
+    KNOWN_TITLES.add(filler.title.trim());
+    KNOWN_MESSAGES.add(filler.message.trim());
   }
   for (const list of Object.values(STAR_IDEAS_BY_OCCASION)) {
     for (const idea of list) {

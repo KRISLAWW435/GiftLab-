@@ -9,7 +9,31 @@ export type HolidayBackdropId =
 
 export type GlowColorId = 'gold' | 'blue' | 'lilac' | 'pink' | 'turquoise';
 
-export type BuiltinIllustrationId = 'heart' | 'flower' | 'moon' | 'comet' | 'planet';
+export type BuiltinIllustrationId =
+  | 'ny_gift'
+  | 'ny_ornament'
+  | 'ny_star'
+  | 'ny_snowflake'
+  | 'ny_lantern'
+  | 'ny_bell_candy'
+  | 'heart'
+  | 'flower'
+  | 'moon'
+  | 'comet'
+  | 'planet';
+
+export const POSTCARD_BUILTIN_ILLUSTRATION_IDS = new Set<string>([
+  'ny_gift',
+  'ny_ornament',
+  'ny_star',
+  'ny_snowflake',
+  'ny_lantern',
+  'ny_bell_candy',
+]);
+
+export function isPostcardBuiltinIllustration(id: string): boolean {
+  return POSTCARD_BUILTIN_ILLUSTRATION_IDS.has(id);
+}
 
 export type StarShapeId =
   | 'star'

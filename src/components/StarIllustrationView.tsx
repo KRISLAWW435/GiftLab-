@@ -75,7 +75,7 @@ export function StarIllustrationView({
   if (illustration.type === 'builtin') {
     if (resolved) {
       return (
-        <div className={`${className} overflow-hidden flex items-center justify-center`}>
+        <div className={`${className} overflow-hidden rounded-2xl flex items-center justify-center`}>
           <div
             className="w-full h-full flex items-center justify-center transition-transform duration-75"
             style={transformStyle}

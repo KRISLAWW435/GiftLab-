@@ -147,25 +147,35 @@ export function LivePreviewStage({
     setIframeLoaded(false);
   }, [sessionKey]);
 
-  const snapshot = useMemo(() => cloneProjectReadonly(project), [project]);
-  getPreviewProjectRegistry().set(previewKey, snapshot);
+  const projectRef = useRef(project);
+  projectRef.current = project;
 
   useEffect(() => {
     const registry = getPreviewProjectRegistry();
-    registry.set(previewKey, snapshot);
+    if (!iframeLoaded) {
+      registry.set(previewKey, cloneProjectReadonly(project));
+    }
     return () => {
       registry.delete(previewKey);
     };
-  }, [previewKey, snapshot]);
+  }, [previewKey, project, iframeLoaded]);
 
-  const sendSyncToIframe = useCallback(
+  const syncRafRef = useRef<number | null>(null);
+  const lastControlSyncRef = useRef({
+    device,
+    editMode,
+    selectedTarget,
+    jumpTo,
+  });
+
+  const postSyncNow = useCallback(
     (nextJump?: PreviewJumpTarget | null) => {
       const win = iframeRef.current?.contentWindow;
       if (!win) return;
       const msg: ParentToIframeMessage = {
         source: 'giftlab-preview-host',
         type: 'sync',
-        project: snapshot,
+        project: projectRef.current,
         deviceMode: device,
         editMode,
         selectedTarget: editMode ? selectedTarget : null,
@@ -173,17 +183,52 @@ export function LivePreviewStage({
       };
       win.postMessage(msg, window.location.origin);
     },
-    [snapshot, device, editMode, selectedTarget, jumpTo],
+    [device, editMode, selectedTarget, jumpTo],
+  );
+
+  const sendSyncToIframe = useCallback(
+    (nextJump?: PreviewJumpTarget | null) => {
+      if (syncRafRef.current !== null) {
+        cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = null;
+      }
+      postSyncNow(nextJump);
+    },
+    [postSyncNow],
   );
 
   const sendSyncToIframeRef = useRef(sendSyncToIframe);
   sendSyncToIframeRef.current = sendSyncToIframe;
 
   useEffect(() => {
-    if (iframeLoaded) {
+    if (!iframeLoaded) return;
+    const prevControls = lastControlSyncRef.current;
+    const controlsChanged =
+      prevControls.device !== device ||
+      prevControls.editMode !== editMode ||
+      prevControls.selectedTarget !== selectedTarget ||
+      prevControls.jumpTo !== jumpTo;
+    lastControlSyncRef.current = { device, editMode, selectedTarget, jumpTo };
+
+    if (controlsChanged) {
       sendSyncToIframe();
+      return;
     }
-  }, [iframeLoaded, sendSyncToIframe]);
+
+    if (syncRafRef.current !== null) {
+      cancelAnimationFrame(syncRafRef.current);
+    }
+    syncRafRef.current = requestAnimationFrame(() => {
+      syncRafRef.current = null;
+      postSyncNow();
+    });
+    return () => {
+      if (syncRafRef.current !== null) {
+        cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = null;
+      }
+    };
+  }, [iframeLoaded, project, device, editMode, selectedTarget, jumpTo, sendSyncToIframe, postSyncNow]);
 
   const callbacksRef = useRef({
     onPhaseStateChange,

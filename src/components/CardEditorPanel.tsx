@@ -3,6 +3,8 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ChevronDown,
+  ChevronUp,
   CopyCheck,
   Crown,
   Frame,
@@ -15,13 +17,17 @@ import {
   Minimize,
   Move,
   RotateCcw,
+  SlidersHorizontal,
   Snowflake,
   Sparkles,
   Star,
   TreePine,
   Type,
 } from 'lucide-react';
-import { BUILTIN_ILLUSTRATIONS, BuiltinIllustration } from '../assets/illustrations';
+import {
+  BuiltinIllustration,
+  getOrderedBuiltinIllustrations,
+} from '../assets/illustrations';
 import type { EditableCardTarget, EditableTextField } from '../preview/previewProtocol';
 import {
   DARK_CARD_TEXT_COLORS,
@@ -129,6 +135,9 @@ export function CardEditorPanel({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [appliedAllNotice, setAppliedAllNotice] = useState(false);
   const [resetLayoutNotice, setResetLayoutNotice] = useState(false);
+  const [envelopeFineTuneOpen, setEnvelopeFineTuneOpen] = useState(false);
+  const [textFineTuneOpen, setTextFineTuneOpen] = useState(false);
+  const [photoFineTuneOpen, setPhotoFineTuneOpen] = useState(false);
 
   const isEnvelopePhase = cardPhase === 'sealed';
   const isFinaleCard = cardPhase === 'constellation' || cardPhase === 'finalReveal';
@@ -364,6 +373,26 @@ export function CardEditorPanel({
       {/* ENVELOPE MODE: Customization of the Sealed Greeting Screen */}
       {isEnvelopePhase && (
         <div data-testid="envelope-editor-panel" className="space-y-3.5">
+          {/* Quick Switcher between Sealed Envelope and Open Card/Style */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+            <button
+              type="button"
+              data-selected={true}
+              className="gl-tab !min-h-[38px] text-xs inline-flex items-center justify-center gap-1.5"
+            >
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span>Конверт</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectCardTargetView('constellation')}
+              className="gl-tab !min-h-[38px] text-xs inline-flex items-center justify-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>Стиль и финал</span>
+            </button>
+          </div>
+
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-xl bg-violet-500/20 border border-violet-300/30 flex items-center justify-center shrink-0">
@@ -374,7 +403,7 @@ export function CardEditorPanel({
                   Настройки конверта
                 </h3>
                 <p className="text-[11px] text-gl-text-muted truncate">
-                  Тексты, цвета, сургуч и размер
+                  Надписи, цвет бумаги и печать
                 </p>
               </div>
             </div>
@@ -389,126 +418,12 @@ export function CardEditorPanel({
             </button>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-xs font-semibold text-gl-text">
-                  Размер конверта ({device === 'phone' ? 'Телефон' : 'Компьютер'})
-                </span>
-                <span className="text-gl-text-muted tabular-nums">
-                  {Math.round(activeEnvelopeScale * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={ENVELOPE_MIN_SCALE}
-                max={ENVELOPE_MAX_SCALE}
-                step={0.05}
-                value={activeEnvelopeScale}
-                data-testid="envelope-scale-slider"
-                aria-label="Размер конверта на экране"
-                onChange={(e) =>
-                  updateEnvelopeSettings({
-                    [device === 'phone' ? 'phoneScale' : 'desktopScale']: Number(
-                      e.target.value,
-                    ),
-                  })
-                }
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <label className="block space-y-1 pt-2 border-t border-white/10">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-xs font-semibold text-gl-text">
-                  Положение конверта по высоте
-                </span>
-                {activeEnvelopeOffsetY !== 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateEnvelopeSettings({
-                        [device === 'phone' ? 'phoneOffsetY' : 'desktopOffsetY']: 0,
-                      })
-                    }
-                    className="text-[11px] font-medium text-gl-accent-light hover:text-gl-text cursor-pointer"
-                  >
-                    По центру
-                  </button>
-                ) : (
-                  <span className="text-gl-text-muted">Выше — Ниже</span>
-                )}
-              </div>
-              <input
-                type="range"
-                min={ENVELOPE_OFFSET_MIN}
-                max={ENVELOPE_OFFSET_MAX}
-                step={4}
-                value={activeEnvelopeOffsetY}
-                data-testid="envelope-offset-y-slider"
-                aria-label="Положение конверта по высоте"
-                onChange={(e) =>
-                  updateEnvelopeSettings({
-                    [device === 'phone' ? 'phoneOffsetY' : 'desktopOffsetY']: Number(
-                      e.target.value,
-                    ),
-                  })
-                }
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <p className="text-[11px] text-gl-text-muted leading-snug">
-              Конверт можно двигать вверх-вниз и менять его размер за золотые уголки на превью.
-            </p>
-          </div>
-
           <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-gl-text">Тексты на конверте</span>
-            </div>
+            <span className="text-xs font-semibold text-gl-text block">
+              Главные надписи на конверте
+            </span>
 
             <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-xs text-gl-text-secondary font-medium">
-                  Положение текста по высоте
-                </span>
-                {activeEnvelopeTextOffsetY !== 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateEnvelopeSettings({
-                        [device === 'phone' ? 'phoneTextOffsetY' : 'desktopTextOffsetY']: 0,
-                      })
-                    }
-                    className="text-[11px] font-medium text-gl-accent-light hover:text-gl-text cursor-pointer"
-                  >
-                    Сбросить
-                  </button>
-                ) : (
-                  <span className="text-gl-text-muted">Выше — Ниже</span>
-                )}
-              </div>
-              <input
-                type="range"
-                min={ENVELOPE_TEXT_OFFSET_MIN}
-                max={ENVELOPE_TEXT_OFFSET_MAX}
-                step={2}
-                value={activeEnvelopeTextOffsetY}
-                data-testid="envelope-text-offset-y-slider"
-                aria-label="Положение текста по высоте"
-                onChange={(e) =>
-                  updateEnvelopeSettings({
-                    [device === 'phone' ? 'phoneTextOffsetY' : 'desktopTextOffsetY']: Number(
-                      e.target.value,
-                    ),
-                  })
-                }
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <label className="block space-y-1 pt-1 border-t border-white/10">
               <span className="text-xs text-gl-text-muted block">Подпись сверху</span>
               <input
                 type="text"
@@ -534,36 +449,6 @@ export function CardEditorPanel({
                 placeholder={resolvedEnvelope.headlineText}
                 className={`gl-input text-[13px] ${
                   focusedField === 'envelopeHeadline' ? 'ring-2 ring-gl-accent-light' : ''
-                }`}
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-gl-text-muted block">Подпись внизу</span>
-              <input
-                type="text"
-                maxLength={120}
-                value={project.envelopeSettings?.hintText ?? ''}
-                data-testid="envelope-input-hint"
-                onChange={(e) => updateEnvelopeSettings({ hintText: e.target.value })}
-                placeholder={DEFAULT_ENVELOPE_TEXTS.hintText}
-                className={`gl-input text-[13px] ${
-                  focusedField === 'envelopeHint' ? 'ring-2 ring-gl-accent-light' : ''
-                }`}
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-gl-text-muted block">Текст на кнопке</span>
-              <input
-                type="text"
-                maxLength={50}
-                value={project.envelopeSettings?.ctaText ?? ''}
-                data-testid="envelope-input-cta"
-                onChange={(e) => updateEnvelopeSettings({ ctaText: e.target.value })}
-                placeholder={DEFAULT_ENVELOPE_TEXTS.ctaText}
-                className={`gl-input text-[13px] ${
-                  focusedField === 'envelopeCta' ? 'ring-2 ring-gl-accent-light' : ''
                 }`}
               />
             </label>
@@ -624,7 +509,7 @@ export function CardEditorPanel({
             <div className="space-y-2 pt-2 border-t border-white/10">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-gl-text-secondary">
-                  Печать на конверте
+                  Значок и цвет печати
                 </span>
                 {project.envelopeSettings?.sealColor && (
                   <button
@@ -712,13 +597,175 @@ export function CardEditorPanel({
             </div>
           </div>
 
+          {/* Collapsible Envelope Fine Tuning */}
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setEnvelopeFineTuneOpen((o) => !o)}
+              aria-expanded={envelopeFineTuneOpen}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-semibold text-gl-text-secondary hover:text-gl-text hover:bg-white/[0.04] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-gl-accent-light shrink-0" />
+                Точная настройка конверта
+              </span>
+              {envelopeFineTuneOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              )}
+            </button>
+
+            {envelopeFineTuneOpen && (
+              <div className="border-t border-white/10 p-3 space-y-3">
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-xs font-semibold text-gl-text">
+                      Размер конверта ({device === 'phone' ? 'Телефон' : 'Компьютер'})
+                    </span>
+                    <span className="text-gl-text-muted tabular-nums">
+                      {Math.round(activeEnvelopeScale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={ENVELOPE_MIN_SCALE}
+                    max={ENVELOPE_MAX_SCALE}
+                    step={0.05}
+                    value={activeEnvelopeScale}
+                    data-testid="envelope-scale-slider"
+                    aria-label="Размер конверта на экране"
+                    onChange={(e) =>
+                      updateEnvelopeSettings({
+                        [device === 'phone' ? 'phoneScale' : 'desktopScale']: Number(
+                          e.target.value,
+                        ),
+                      })
+                    }
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-xs font-semibold text-gl-text">
+                      Положение конверта по высоте
+                    </span>
+                    {activeEnvelopeOffsetY !== 0 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateEnvelopeSettings({
+                            [device === 'phone' ? 'phoneOffsetY' : 'desktopOffsetY']: 0,
+                          })
+                        }
+                        className="text-[11px] font-medium text-gl-accent-light hover:text-gl-text cursor-pointer"
+                      >
+                        По центру
+                      </button>
+                    ) : (
+                      <span className="text-gl-text-muted">Выше — Ниже</span>
+                    )}
+                  </div>
+                  <input
+                    type="range"
+                    min={ENVELOPE_OFFSET_MIN}
+                    max={ENVELOPE_OFFSET_MAX}
+                    step={4}
+                    value={activeEnvelopeOffsetY}
+                    data-testid="envelope-offset-y-slider"
+                    aria-label="Положение конверта по высоте"
+                    onChange={(e) =>
+                      updateEnvelopeSettings({
+                        [device === 'phone' ? 'phoneOffsetY' : 'desktopOffsetY']: Number(
+                          e.target.value,
+                        ),
+                      })
+                    }
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-xs text-gl-text-secondary font-medium">
+                      Положение текста по высоте
+                    </span>
+                    {activeEnvelopeTextOffsetY !== 0 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateEnvelopeSettings({
+                            [device === 'phone' ? 'phoneTextOffsetY' : 'desktopTextOffsetY']: 0,
+                          })
+                        }
+                        className="text-[11px] font-medium text-gl-accent-light hover:text-gl-text cursor-pointer"
+                      >
+                        Сбросить
+                      </button>
+                    ) : (
+                      <span className="text-gl-text-muted">Выше — Ниже</span>
+                    )}
+                  </div>
+                  <input
+                    type="range"
+                    min={ENVELOPE_TEXT_OFFSET_MIN}
+                    max={ENVELOPE_TEXT_OFFSET_MAX}
+                    step={2}
+                    value={activeEnvelopeTextOffsetY}
+                    data-testid="envelope-text-offset-y-slider"
+                    aria-label="Положение текста по высоте"
+                    onChange={(e) =>
+                      updateEnvelopeSettings({
+                        [device === 'phone' ? 'phoneTextOffsetY' : 'desktopTextOffsetY']: Number(
+                          e.target.value,
+                        ),
+                      })
+                    }
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1 pt-2 border-t border-white/10">
+                  <span className="text-xs text-gl-text-muted block">Подпись внизу</span>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={project.envelopeSettings?.hintText ?? ''}
+                    data-testid="envelope-input-hint"
+                    onChange={(e) => updateEnvelopeSettings({ hintText: e.target.value })}
+                    placeholder={DEFAULT_ENVELOPE_TEXTS.hintText}
+                    className={`gl-input text-[13px] ${
+                      focusedField === 'envelopeHint' ? 'ring-2 ring-gl-accent-light' : ''
+                    }`}
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs text-gl-text-muted block">Текст на кнопке</span>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    value={project.envelopeSettings?.ctaText ?? ''}
+                    data-testid="envelope-input-cta"
+                    onChange={(e) => updateEnvelopeSettings({ ctaText: e.target.value })}
+                    placeholder={DEFAULT_ENVELOPE_TEXTS.ctaText}
+                    className={`gl-input text-[13px] ${
+                      focusedField === 'envelopeCta' ? 'ring-2 ring-gl-accent-light' : ''
+                    }`}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => onSelectCardTargetView('constellation')}
-            className="gl-btn-secondary w-full !min-h-[40px] text-xs"
+            className="gl-btn-primary w-full !min-h-[40px] text-xs"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            Настроить финальную открытку
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            Выбрать стиль открытки и подпись «От кого»
           </button>
         </div>
       )}
@@ -736,7 +783,7 @@ export function CardEditorPanel({
       {!isEnvelopePhase && activeTab === 'text' && (
         <div className="space-y-3.5">
           <div className="rounded-xl border border-gl-accent/25 bg-gl-accent/10 px-3 py-2.5 text-xs text-gl-text-secondary leading-snug">
-            Нажми на любой текст прямо на открытке слева, чтобы исправить его, или настрой ниже.
+            Нажми на любой текст прямо на открытке, чтобы исправить его, или настрой ниже.
           </div>
 
           {isFinaleCard ? (
@@ -750,7 +797,7 @@ export function CardEditorPanel({
                     value={project.recipientName}
                     data-testid="card-input-recipientName"
                     onChange={(e) => onPatchProject({ recipientName: e.target.value })}
-                    placeholder="Имя получателя"
+                    placeholder="Например: мамы, Ани, друга"
                     className={`gl-input text-[13px] ${
                       focusedField === 'recipientName' ? 'ring-2 ring-gl-accent-light' : ''
                     }`}
@@ -925,210 +972,229 @@ export function CardEditorPanel({
               })}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <span className="text-[11px] text-gl-text-muted block">Начертание</span>
-                <div className="grid grid-cols-2 gap-1">
-                  {(
-                    [
-                      { id: 'normal', label: 'Обычный' },
-                      { id: 'semibold', label: 'Жирный' },
-                    ] as Array<{ id: MessageTextWeight; label: string }>
-                  ).map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      data-selected={activeTextStyle.fontWeight === w.id}
-                      onClick={() => updateActiveTextStyle({ fontWeight: w.id })}
-                      className={`gl-choice py-1.5 px-1 text-[11px] ${
-                        w.id === 'semibold' ? 'font-semibold' : 'font-normal'
-                      }`}
-                    >
-                      {w.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] text-gl-text-muted block">Выравнивание</span>
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      { id: 'left', label: 'Слева', icon: AlignLeft },
-                      { id: 'center', label: 'По центру', icon: AlignCenter },
-                      { id: 'right', label: 'Справа', icon: AlignRight },
-                    ] as Array<{
-                      id: MessageTextAlign;
-                      label: string;
-                      icon: typeof AlignLeft;
-                    }>
-                  ).map((al) => {
-                    const Icon = al.icon;
-                    return (
-                      <button
-                        key={al.id}
-                        type="button"
-                        title={al.label}
-                        aria-label={al.label}
-                        data-testid={`card-text-align-${al.id}`}
-                        data-selected={activeTextStyle.textAlign === al.id}
-                        onClick={() => updateActiveTextStyle({ textAlign: al.id })}
-                        className="gl-choice py-1.5 flex items-center justify-center"
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-gl-text-secondary font-medium">Размер букв</span>
-                <span className="text-gl-text-muted">Мельче — Крупнее</span>
-              </div>
-              <input
-                type="range"
-                min={12}
-                max={28}
-                step={1}
-                value={activeTextStyle.fontSize}
-                aria-label="Размер текста на открытке"
-                onChange={(e) => updateActiveTextStyle({ fontSize: Number(e.target.value) })}
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-gl-text-secondary font-medium">Интервал строк</span>
-                <span className="text-gl-text-muted">Плотнее — Свободнее</span>
-              </div>
-              <input
-                type="range"
-                min={1.2}
-                max={2.0}
-                step={0.05}
-                value={activeTextStyle.lineHeight}
-                aria-label="Межстрочный интервал на открытке"
-                onChange={(e) => updateActiveTextStyle({ lineHeight: Number(e.target.value) })}
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-gl-text-secondary font-medium">Ширина текстового блока</span>
-                <span className="text-gl-text-muted">Узко — Широко</span>
-              </div>
-              <input
-                type="range"
-                min={38}
-                max={100}
-                step={2}
-                value={activeTextStyle.widthPct}
-                aria-label="Ширина текстового блока на открытке"
-                onChange={(e) => updateActiveTextStyle({ widthPct: Number(e.target.value) })}
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-gl-text-muted">Положение блока</span>
-              <button
-                type="button"
-                onClick={() => updateActiveTextStyle({ offsetX: 0, offsetY: 0 })}
-                className="gl-choice px-2.5 py-1 text-[11px] font-medium"
-              >
-                Вернуть в центр
-              </button>
-            </div>
-
-            <div className="space-y-1.5 pt-1 border-t border-white/10">
-              <span className="text-[11px] text-gl-text-muted block">Цвет текста</span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {orderedTextColors.map((c) => {
-                  const active = activeTextStyle.color.toUpperCase() === c.hex.toUpperCase();
-                  return (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      title={c.name}
-                      aria-label={c.name}
-                      data-selected={active}
-                      onClick={() => updateActiveTextStyle({ color: c.hex })}
-                      className={`w-7 h-7 rounded-lg border transition-transform cursor-pointer ${
-                        active
-                          ? 'border-gl-accent-light scale-110 ring-2 ring-gl-accent/45'
-                          : 'border-white/25 hover:scale-105'
-                      }`}
-                      style={{ backgroundColor: c.hex }}
-                    />
-                  );
-                })}
-                <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2 h-7 text-[11px] text-gl-text-secondary cursor-pointer hover:border-white/30">
-                  <input
-                    type="color"
-                    value={activeTextStyle.color}
-                    aria-label="Свой цвет текста на открытке"
-                    onChange={(e) =>
-                      updateActiveTextStyle({ color: e.target.value.toUpperCase() })
-                    }
-                    className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
-                  />
-                  <span>Свой</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-[11px] text-gl-text-muted block">Тень текста</span>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: 'soft', label: 'Мягкая' },
-                    { id: 'glow', label: 'Сияние' },
-                    { id: 'none', label: 'Нет' },
-                  ] as Array<{ id: MessageTextShadow; label: string }>
-                ).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    data-selected={activeTextStyle.shadow === s.id}
-                    onClick={() => updateActiveTextStyle({ shadow: s.id })}
-                    className="gl-choice py-1.5 text-[11px] font-medium"
-                  >
-                    {s.label}
-                  </button>
-                ))}
+                    { id: 'left', label: 'Слева', icon: AlignLeft },
+                    { id: 'center', label: 'По центру', icon: AlignCenter },
+                    { id: 'right', label: 'Справа', icon: AlignRight },
+                  ] as Array<{
+                    id: MessageTextAlign;
+                    label: string;
+                    icon: typeof AlignLeft;
+                  }>
+                ).map((al) => {
+                  const Icon = al.icon;
+                  return (
+                    <button
+                      key={al.id}
+                      type="button"
+                      title={al.label}
+                      aria-label={al.label}
+                      data-testid={`card-text-align-${al.id}`}
+                      data-selected={activeTextStyle.textAlign === al.id}
+                      onClick={() => updateActiveTextStyle({ textAlign: al.id })}
+                      className="gl-choice py-1.5 flex items-center justify-center gap-1 text-[11px]"
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{al.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
 
-            <div className="space-y-1.5 pt-1 border-t border-white/10">
-              <span className="text-[11px] text-gl-text-muted block">Оформление блока</span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { id: 'none', label: 'Нет' },
-                    { id: 'line', label: 'Линия' },
-                    { id: 'frame', label: 'Рамка' },
-                    { id: 'quote', label: 'Черта' },
-                  ] as Array<{ id: MessageTextAccent; label: string }>
-                ).map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    data-selected={activeTextStyle.accent === a.id}
-                    onClick={() => updateActiveTextStyle({ accent: a.id })}
-                    className="gl-choice py-1.5 px-1 text-[11px] font-medium"
-                  >
-                    {a.label}
-                  </button>
-                ))}
+              <div className="space-y-1.5 pt-1 border-t border-white/10">
+                <span className="text-[11px] text-gl-text-muted block">Цвет текста</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {orderedTextColors.map((c) => {
+                    const active = activeTextStyle.color.toUpperCase() === c.hex.toUpperCase();
+                    return (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        title={c.name}
+                        aria-label={c.name}
+                        data-selected={active}
+                        onClick={() => updateActiveTextStyle({ color: c.hex })}
+                        className={`w-7 h-7 rounded-lg border transition-transform cursor-pointer ${
+                          active
+                            ? 'border-gl-accent-light scale-110 ring-2 ring-gl-accent/45'
+                            : 'border-white/25 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    );
+                  })}
+                  <label className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2 h-7 text-[11px] text-gl-text-secondary cursor-pointer hover:border-white/30">
+                    <input
+                      type="color"
+                      value={activeTextStyle.color}
+                      aria-label="Свой цвет текста на открытке"
+                      onChange={(e) =>
+                        updateActiveTextStyle({ color: e.target.value.toUpperCase() })
+                      }
+                      className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                    />
+                    <span>Свой</span>
+                  </label>
+                </div>
               </div>
-            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setTextFineTuneOpen((o) => !o)}
+              aria-expanded={textFineTuneOpen}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-semibold text-gl-text-secondary hover:text-gl-text hover:bg-white/[0.04] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-gl-accent-light shrink-0" />
+                Точная настройка текста
+              </span>
+              {textFineTuneOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              )}
+            </button>
+
+            {textFineTuneOpen && (
+              <div className="border-t border-white/10 p-3 space-y-3">
+                <div className="space-y-1">
+                  <span className="text-[11px] text-gl-text-muted block">Начертание</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'normal', label: 'Обычный' },
+                        { id: 'semibold', label: 'Жирный' },
+                      ] as Array<{ id: MessageTextWeight; label: string }>
+                    ).map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        data-selected={activeTextStyle.fontWeight === w.id}
+                        onClick={() => updateActiveTextStyle({ fontWeight: w.id })}
+                        className={`gl-choice py-1.5 px-1 text-[11px] ${
+                          w.id === 'semibold' ? 'font-semibold' : 'font-normal'
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-gl-text-secondary font-medium">Размер букв</span>
+                    <span className="text-gl-text-muted">Мельче — Крупнее</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={12}
+                    max={28}
+                    step={1}
+                    value={activeTextStyle.fontSize}
+                    aria-label="Размер текста на открытке"
+                    onChange={(e) => updateActiveTextStyle({ fontSize: Number(e.target.value) })}
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-gl-text-secondary font-medium">Интервал строк</span>
+                    <span className="text-gl-text-muted">Плотнее — Свободнее</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.2}
+                    max={2.0}
+                    step={0.05}
+                    value={activeTextStyle.lineHeight}
+                    aria-label="Межстрочный интервал на открытке"
+                    onChange={(e) => updateActiveTextStyle({ lineHeight: Number(e.target.value) })}
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-gl-text-secondary font-medium">Ширина текста</span>
+                    <span className="text-gl-text-muted">Узко — Широко</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={38}
+                    max={100}
+                    step={2}
+                    value={activeTextStyle.widthPct}
+                    aria-label="Ширина текстового блока на открытке"
+                    onChange={(e) => updateActiveTextStyle({ widthPct: Number(e.target.value) })}
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-gl-text-muted">Положение блока</span>
+                  <button
+                    type="button"
+                    onClick={() => updateActiveTextStyle({ offsetX: 0, offsetY: 0 })}
+                    className="gl-choice px-2.5 py-1 text-[11px] font-medium"
+                  >
+                    Вернуть в центр
+                  </button>
+                </div>
+
+                <div className="space-y-1 pt-1 border-t border-white/10">
+                  <span className="text-[11px] text-gl-text-muted block">Тень текста</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'soft', label: 'Мягкая' },
+                        { id: 'glow', label: 'Сияние' },
+                        { id: 'none', label: 'Нет' },
+                      ] as Array<{ id: MessageTextShadow; label: string }>
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        data-selected={activeTextStyle.shadow === s.id}
+                        onClick={() => updateActiveTextStyle({ shadow: s.id })}
+                        className="gl-choice py-1.5 text-[11px] font-medium"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <span className="text-[11px] text-gl-text-muted block">Оформление блока</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        { id: 'none', label: 'Нет' },
+                        { id: 'line', label: 'Линия' },
+                        { id: 'frame', label: 'Рамка' },
+                        { id: 'quote', label: 'Черта' },
+                      ] as Array<{ id: MessageTextAccent; label: string }>
+                    ).map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        data-selected={activeTextStyle.accent === a.id}
+                        onClick={() => updateActiveTextStyle({ accent: a.id })}
+                        className="gl-choice py-1.5 px-1 text-[11px] font-medium"
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1151,7 +1217,7 @@ export function CardEditorPanel({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {BUILTIN_ILLUSTRATIONS.map((item) => {
+            {getOrderedBuiltinIllustrations(project.occasion).map((item) => {
               const active =
                 activeStar.illustration.type === 'builtin' &&
                 activeStar.illustration.id === item.id;
@@ -1168,10 +1234,10 @@ export function CardEditorPanel({
                     });
                     if (isFinaleCard) onSelectCardTargetView('starStory', safeStarIndex);
                   }}
-                  className="gl-choice min-h-[76px] p-2 flex flex-col items-center justify-center gap-1"
+                  className="gl-choice min-h-[82px] p-1.5 flex flex-col items-center justify-center gap-1"
                 >
-                  <div className="w-9 h-9 flex items-center justify-center">
-                    <BuiltinIllustration id={item.id} className="w-full h-full object-contain" />
+                  <div className="w-11 h-11 aspect-square rounded-lg overflow-hidden flex items-center justify-center shrink-0">
+                    <BuiltinIllustration id={item.id} className="w-full h-full object-cover" />
                   </div>
                   <span className="text-[10px] font-medium text-gl-text text-center leading-tight line-clamp-2">
                     {item.name}
@@ -1218,148 +1284,169 @@ export function CardEditorPanel({
 
           {uploadError && <p className="text-xs text-rose-300">{uploadError}</p>}
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-gl-text-secondary font-medium">Размер картинки</span>
-                <span className="text-gl-text-muted">Меньше — Больше</span>
-              </div>
-              <input
-                type="range"
-                min={0.65}
-                max={1.45}
-                step={0.05}
-                value={activeIlluLayout.scale}
-                aria-label="Размер иллюстрации на открытке"
-                onChange={(e) =>
-                  updateActiveIllustrationLayout({ scale: Number(e.target.value) })
-                }
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
-
-            <div className="space-y-1.5">
-              <span className="text-[11px] text-gl-text-muted block">
-                Положение по горизонтали
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setPhotoFineTuneOpen((o) => !o)}
+              aria-expanded={photoFineTuneOpen}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-semibold text-gl-text-secondary hover:text-gl-text hover:bg-white/[0.04] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-gl-accent-light shrink-0" />
+                Точная настройка картинки
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { label: 'Слева', value: -100 },
-                    { label: 'По центру', value: 0 },
-                    { label: 'Справа', value: 100 },
-                  ] as const
-                ).map((pos) => (
-                  <button
-                    key={pos.label}
-                    type="button"
-                    data-selected={Math.abs(activeIlluLayout.offsetX - pos.value) < 25}
-                    onClick={() => updateActiveIllustrationLayout({ offsetX: pos.value })}
-                    className="gl-choice py-1.5 text-[11px] font-medium"
-                  >
-                    {pos.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+              {photoFineTuneOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-gl-text-muted shrink-0" />
+              )}
+            </button>
 
-            <div className="space-y-1.5">
-              <span className="text-[11px] text-gl-text-muted block">
-                Положение по высоте
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { label: 'Выше', value: -55 },
-                    { label: 'Середина', value: 0 },
-                    { label: 'Ниже', value: 55 },
-                  ] as const
-                ).map((pos) => (
-                  <button
-                    key={pos.label}
-                    type="button"
-                    data-selected={Math.abs(activeIlluLayout.offsetY - pos.value) < 25}
-                    onClick={() => updateActiveIllustrationLayout({ offsetY: pos.value })}
-                    className="gl-choice py-1.5 text-[11px] font-medium"
-                  >
-                    {pos.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+            {photoFineTuneOpen && (
+              <div className="border-t border-white/10 p-3 space-y-3">
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-gl-text-secondary font-medium">Размер картинки</span>
+                    <span className="text-gl-text-muted">Меньше — Больше</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.65}
+                    max={1.45}
+                    step={0.05}
+                    value={activeIlluLayout.scale}
+                    aria-label="Размер иллюстрации на открытке"
+                    onChange={(e) =>
+                      updateActiveIllustrationLayout({ scale: Number(e.target.value) })
+                    }
+                    className="w-full accent-gl-accent cursor-pointer"
+                  />
+                </label>
 
-          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3.5">
-            <span className="text-xs font-medium text-gl-text-secondary block">
-              Кадрирование внутри рамки
-            </span>
-            <div className="flex items-center gap-3">
-              <div
-                onPointerDown={handleCropPointerDown}
-                onPointerMove={handleCropPointerMove}
-                onPointerUp={handleCropPointerUp}
-                onPointerCancel={handleCropPointerUp}
-                title="Потяните картинку внутри рамки для смещения"
-                className="relative w-20 h-20 shrink-0 rounded-xl border border-white/15 bg-gl-input overflow-hidden cursor-grab active:cursor-grabbing touch-none"
-              >
-                <StarIllustrationView
-                  illustration={activeStar.illustration}
-                  imageSettings={activeImgSettings}
-                  alt={activeStar.title || 'Предпросмотр кадрирования'}
-                  className="w-full h-full"
-                />
-                <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-black/55 p-0.5 text-white/75">
-                  <Move className="w-2.5 h-2.5" />
-                </span>
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      { id: 'cover', label: 'Заполнить', icon: Maximize },
-                      { id: 'contain', label: 'Вписать', icon: Minimize },
-                    ] as Array<{ id: StarImageFitMode; label: string; icon: typeof Maximize }>
-                  ).map((fitMode) => {
-                    const Icon = fitMode.icon;
-                    return (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] text-gl-text-muted block">
+                    Положение по горизонтали
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { label: 'Слева', value: -100 },
+                        { label: 'По центру', value: 0 },
+                        { label: 'Справа', value: 100 },
+                      ] as const
+                    ).map((pos) => (
                       <button
-                        key={fitMode.id}
+                        key={pos.label}
                         type="button"
-                        data-selected={activeImgSettings.fit === fitMode.id}
-                        onClick={() => updateActiveImageSettings({ fit: fitMode.id })}
-                        className="gl-choice py-1.5 text-xs font-medium inline-flex items-center justify-center gap-1"
+                        data-selected={Math.abs(activeIlluLayout.offsetX - pos.value) < 25}
+                        onClick={() => updateActiveIllustrationLayout({ offsetX: pos.value })}
+                        className="gl-choice py-1.5 text-[11px] font-medium"
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                        {fitMode.label}
+                        {pos.label}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-                <p className="text-[11px] text-gl-text-muted leading-snug">
-                  Двигай картинку внутри рамки.
-                </p>
-              </div>
-            </div>
 
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gl-text-muted">Приблизить фото</span>
-                <span className="text-gl-text-muted">Дальше — Ближе</span>
+                <div className="space-y-1.5">
+                  <span className="text-[11px] text-gl-text-muted block">
+                    Положение по высоте
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { label: 'Выше', value: -55 },
+                        { label: 'Середина', value: 0 },
+                        { label: 'Ниже', value: 55 },
+                      ] as const
+                    ).map((pos) => (
+                      <button
+                        key={pos.label}
+                        type="button"
+                        data-selected={Math.abs(activeIlluLayout.offsetY - pos.value) < 25}
+                        onClick={() => updateActiveIllustrationLayout({ offsetY: pos.value })}
+                        className="gl-choice py-1.5 text-[11px] font-medium"
+                      >
+                        {pos.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2 border-t border-white/10">
+                  <span className="text-xs font-medium text-gl-text-secondary block">
+                    Как показать фото внутри рамки
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div
+                      onPointerDown={handleCropPointerDown}
+                      onPointerMove={handleCropPointerMove}
+                      onPointerUp={handleCropPointerUp}
+                      onPointerCancel={handleCropPointerUp}
+                      title="Потяни картинку внутри рамки для смещения"
+                      className="relative w-20 h-20 shrink-0 rounded-xl border border-white/15 bg-gl-input overflow-hidden cursor-grab active:cursor-grabbing touch-none"
+                    >
+                      <StarIllustrationView
+                        illustration={activeStar.illustration}
+                        imageSettings={activeImgSettings}
+                        alt={activeStar.title || 'Предпросмотр'}
+                        className="w-full h-full"
+                      />
+                      <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-black/55 p-0.5 text-white/75">
+                        <Move className="w-2.5 h-2.5" />
+                      </span>
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            { id: 'cover', label: 'На всю рамку', icon: Maximize },
+                            { id: 'contain', label: 'Целиком', icon: Minimize },
+                          ] as Array<{ id: StarImageFitMode; label: string; icon: typeof Maximize }>
+                        ).map((fitMode) => {
+                          const Icon = fitMode.icon;
+                          return (
+                            <button
+                              key={fitMode.id}
+                              type="button"
+                              data-selected={activeImgSettings.fit === fitMode.id}
+                              onClick={() => updateActiveImageSettings({ fit: fitMode.id })}
+                              className="gl-choice py-1.5 px-1 text-[11px] font-medium inline-flex items-center justify-center gap-1"
+                            >
+                              <Icon className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{fitMode.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-gl-text-muted leading-snug">
+                        Двигай картинку внутри рамки.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-gl-text-muted">Приблизить фото</span>
+                      <span className="text-gl-text-muted">Дальше — Ближе</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.5}
+                      step={0.05}
+                      value={activeImgSettings.scale}
+                      aria-label="Приближение картинки внутри рамки"
+                      onChange={(e) =>
+                        updateActiveImageSettings({ scale: Number(e.target.value) })
+                      }
+                      className="w-full accent-gl-accent cursor-pointer"
+                    />
+                  </label>
+                </div>
               </div>
-              <input
-                type="range"
-                min={1}
-                max={2.5}
-                step={0.05}
-                value={activeImgSettings.scale}
-                aria-label="Приближение картинки внутри рамки"
-                onChange={(e) =>
-                  updateActiveImageSettings({ scale: Number(e.target.value) })
-                }
-                className="w-full accent-gl-accent cursor-pointer"
-              />
-            </label>
+            )}
           </div>
         </div>
       )}
@@ -1483,15 +1570,8 @@ export function CardEditorPanel({
             </div>
             {(activeCardLayout.customWidthPx !== undefined ||
               activeCardLayout.customHeightPx !== undefined) && (
-              <p className="text-[11px] text-amber-200/85 tabular-nums">
-                Размер задан на холсте:{' '}
-                {activeCardLayout.customWidthPx
-                  ? `${activeCardLayout.customWidthPx}px`
-                  : 'авто'}{' '}
-                ×{' '}
-                {activeCardLayout.customHeightPx
-                  ? `${activeCardLayout.customHeightPx}px`
-                  : 'авто'}
+              <p className="text-[11px] text-amber-200/85">
+                Размер открытки настроен вручную на экране
               </p>
             )}
           </div>

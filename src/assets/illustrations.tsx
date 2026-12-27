@@ -1,45 +1,157 @@
 import { useId } from 'react';
-import type { BuiltinIllustrationId } from '../types/project';
+import type { BuiltinIllustrationId, OccasionId } from '../types/project';
+import nyGiftPostcardImg from './images/ny_gift_postcard_1798386559074.jpg';
+import nyOrnamentPostcardImg from './images/ny_ornament_postcard_1798386559538.jpg';
+import nyStarPostcardImg from './images/ny_star_postcard_1798386560096.jpg';
+import nySnowflakePostcardImg from './images/ny_snowflake_postcard_1798386560510.jpg';
+import nyLanternPostcardImg from './images/ny_lantern_postcard_1798386560259.jpg';
+import nyBellCandyPostcardImg from './images/ny_bell_candy_1798386561226.jpg';
+
+export interface PostcardCropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface BuiltinIllustrationMeta {
   id: BuiltinIllustrationId;
   name: string;
   meaning: string;
   accentColor: string;
+  category: 'new_year' | 'cosmic';
+  imageSrc?: string;
+  /** CSS scale multiplier to cleanly crop out any outer paper/mat frame */
+  cropScale?: number;
+  cropOrigin?: string;
+  /** Normalized source rectangle [0..1] for borderless offscreen canvas export */
+  cropRect?: PostcardCropRect;
 }
 
 export const BUILTIN_ILLUSTRATIONS: BuiltinIllustrationMeta[] = [
+  {
+    id: 'ny_gift',
+    name: 'Подарок под ёлкой',
+    meaning: 'Сюрпризы, ожидание чуда и новогоднее тепло',
+    accentColor: '#fbbf24',
+    category: 'new_year',
+    imageSrc: nyGiftPostcardImg,
+    cropScale: 1.16,
+    cropOrigin: '50% 50%',
+    cropRect: { x: 0.065, y: 0.065, w: 0.87, h: 0.87 },
+  },
+  {
+    id: 'ny_ornament',
+    name: 'Ёлочный шар',
+    meaning: 'Праздничный блеск и свет в каждом огоньке',
+    accentColor: '#fcd34d',
+    category: 'new_year',
+    imageSrc: nyOrnamentPostcardImg,
+    cropScale: 1.22,
+    cropOrigin: '50% 50%',
+    cropRect: { x: 0.09, y: 0.09, w: 0.82, h: 0.82 },
+  },
+  {
+    id: 'ny_star',
+    name: 'Звезда на ёлке',
+    meaning: 'Главная мечта и путеводный свет праздника',
+    accentColor: '#f59e0b',
+    category: 'new_year',
+    imageSrc: nyStarPostcardImg,
+    cropScale: 1.25,
+    cropOrigin: '50% 50%',
+    cropRect: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+  },
+  {
+    id: 'ny_snowflake',
+    name: 'Волшебная снежинка',
+    meaning: 'Зимняя сказка, северное сияние и свежесть',
+    accentColor: '#67e8f9',
+    category: 'new_year',
+    imageSrc: nySnowflakePostcardImg,
+    cropScale: 1.12,
+    cropOrigin: '50% 50%',
+    cropRect: { x: 0.05, y: 0.05, w: 0.9, h: 0.9 },
+  },
+  {
+    id: 'ny_lantern',
+    name: 'Волшебный фонарик',
+    meaning: 'Домашний уют, тепло и доброе пожелание',
+    accentColor: '#fb923c',
+    category: 'new_year',
+    imageSrc: nyLanternPostcardImg,
+    cropScale: 1.15,
+    cropOrigin: '50% 50%',
+    cropRect: { x: 0.06, y: 0.06, w: 0.88, h: 0.88 },
+  },
+  {
+    id: 'ny_bell_candy',
+    name: 'Колокольчик и леденец',
+    meaning: 'Звонкий праздник, сладкие мечты и радость',
+    accentColor: '#f43f5e',
+    category: 'new_year',
+    imageSrc: nyBellCandyPostcardImg,
+    cropScale: 1.62,
+    cropOrigin: '50% 47%',
+    cropRect: { x: 0.19, y: 0.16, w: 0.62, h: 0.62 },
+  },
   {
     id: 'heart',
     name: 'Светящееся сердце',
     meaning: 'Любовь, забота и близость',
     accentColor: '#f472b6',
+    category: 'cosmic',
   },
   {
     id: 'flower',
     name: 'Волшебный цветок',
     meaning: 'Благодарность, нежность и красота',
     accentColor: '#c084fc',
+    category: 'cosmic',
   },
   {
     id: 'moon',
     name: 'Луна',
     meaning: 'Спокойствие, тепло и уют',
     accentColor: '#fcd34d',
+    category: 'cosmic',
   },
   {
     id: 'comet',
     name: 'Комета',
     meaning: 'Мечты, желания и путешествия',
     accentColor: '#38bdf8',
+    category: 'cosmic',
   },
   {
     id: 'planet',
     name: 'Сияющая планета',
     meaning: 'Дружба, общий мир и воспоминания',
     accentColor: '#2dd4bf',
+    category: 'cosmic',
   },
 ];
+
+export function getOrderedBuiltinIllustrations(
+  occasion?: OccasionId,
+): BuiltinIllustrationMeta[] {
+  if (occasion === 'new_year') {
+    return [
+      ...BUILTIN_ILLUSTRATIONS.filter((i) => i.category === 'new_year'),
+      ...BUILTIN_ILLUSTRATIONS.filter((i) => i.category === 'cosmic'),
+    ];
+  }
+  return [
+    ...BUILTIN_ILLUSTRATIONS.filter((i) => i.category === 'cosmic'),
+    ...BUILTIN_ILLUSTRATIONS.filter((i) => i.category === 'new_year'),
+  ];
+}
+
+export function getBuiltinIllustrationMeta(
+  id: BuiltinIllustrationId | string,
+): BuiltinIllustrationMeta | undefined {
+  return BUILTIN_ILLUSTRATIONS.find((item) => item.id === id);
+}
 
 export function getBuiltinIllustrationSvgString(
   id: BuiltinIllustrationId,
@@ -149,6 +261,12 @@ export function getBuiltinIllustrationSvgString(
       `);
 
     case 'comet':
+    case 'ny_star':
+    case 'ny_gift':
+    case 'ny_ornament':
+    case 'ny_snowflake':
+    case 'ny_lantern':
+    case 'ny_bell_candy':
       return wrap(`
         <defs>
           <radialGradient id="c_aura" cx="62%" cy="38%" r="50%">
@@ -221,6 +339,28 @@ export function BuiltinIllustration({
   className?: string;
 }) {
   const uid = useId().replace(/:/g, '');
+  const meta = getBuiltinIllustrationMeta(id);
+
+  if (meta?.imageSrc) {
+    return (
+      <div
+        className={`${className} overflow-hidden rounded-2xl border border-white/20 shadow-[0_10px_24px_rgba(0,0,0,0.42)] bg-[#070b1a] flex items-center justify-center`}
+        aria-label={meta.name}
+      >
+        <img
+          src={meta.imageSrc}
+          alt={meta.name}
+          referrerPolicy="no-referrer"
+          style={{
+            transform: meta.cropScale ? `scale(${meta.cropScale})` : undefined,
+            transformOrigin: meta.cropOrigin ?? '50% 50%',
+          }}
+          className="w-full h-full object-cover select-none pointer-events-none"
+        />
+      </div>
+    );
+  }
+
   const rawSvg = getBuiltinIllustrationSvgString(id, '100%');
   const scopedSvg = rawSvg
     .replace(/id="([a-z]+_[a-z0-9]+)"/g, `id="$1_${uid}"`)
@@ -229,20 +369,59 @@ export function BuiltinIllustration({
   return (
     <div
       className={`${className} overflow-hidden flex items-center justify-center`}
-      aria-label={BUILTIN_ILLUSTRATIONS.find((i) => i.id === id)?.name ?? id}
+      aria-label={meta?.name ?? id}
       dangerouslySetInnerHTML={{ __html: scopedSvg }}
     />
   );
 }
 
 /**
- * Renders one of the 5 built-in illustrations onto an offscreen canvas (640x640 transparent)
- * and encodes it as WebP (or PNG fallback) Blob for the offline ZIP export.
+ * Renders one of the built-in illustrations (raster New Year postcard or SVG cosmos)
+ * onto a 640x640 offscreen canvas and encodes it as WebP (or PNG fallback) Blob for the offline ZIP export.
  */
 export async function renderBuiltinIllustrationToBlob(
   id: BuiltinIllustrationId,
   size = 640,
 ): Promise<{ blob: Blob; ext: 'webp' | 'png' }> {
+  const meta = getBuiltinIllustrationMeta(id);
+
+  if (meta?.imageSrc) {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`Failed to load built-in postcard illustration: ${id}`));
+      el.src = meta.imageSrc!;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas context unavailable');
+    ctx.clearRect(0, 0, size, size);
+
+    const rect = meta.cropRect ?? { x: 0.06, y: 0.06, w: 0.88, h: 0.88 };
+    const iw = img.naturalWidth || size;
+    const ih = img.naturalHeight || size;
+    const sx = Math.round(rect.x * iw);
+    const sy = Math.round(rect.y * ih);
+    const sw = Math.max(1, Math.round(rect.w * iw));
+    const sh = Math.max(1, Math.round(rect.h * ih));
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
+
+    const webpBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', 0.9),
+    );
+    if (webpBlob && webpBlob.type === 'image/webp') {
+      return { blob: webpBlob, ext: 'webp' };
+    }
+    const pngBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    );
+    if (!pngBlob) throw new Error('Failed to encode built-in postcard illustration');
+    return { blob: pngBlob, ext: 'png' };
+  }
+
   const svg = getBuiltinIllustrationSvgString(id, size);
   const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);

@@ -372,12 +372,14 @@ export function StarShapePreview({
 interface CompositionPreviewProps {
   preset: CompositionPresetId;
   color?: string;
+  variant?: 'classic' | 'gold';
   className?: string;
 }
 
 export function CompositionPresetPreview({
   preset,
   color = '#c4b5fd',
+  variant = 'classic',
   className = 'w-12 h-10',
 }: CompositionPreviewProps) {
   const uid = useId().replace(/:/g, '');
@@ -399,6 +401,7 @@ export function CompositionPresetPreview({
     ));
 
   if (preset === 'tree') {
+    const isGoldTree = variant === 'gold';
     const sparkles: Array<[number, number, number]> = [
       [11, 34, 2.5],
       [28, 31, 2.4],
@@ -414,23 +417,34 @@ export function CompositionPresetPreview({
       [19, 17, 2.2],
       [26, 9, 1.8],
     ];
-    const charms: Array<[number, number, number, string]> = [
-      [14, 33, 1.2, '#f9a8d4'],
-      [23, 33, 1.35, '#fde68a'],
-      [32, 32, 1.2, '#67e8f9'],
-      [21, 27, 1.15, '#d8b4fe'],
-      [29, 25, 1.25, '#fde68a'],
-      [22, 20, 1.1, '#f9a8d4'],
-      [30, 18, 1.15, '#67e8f9'],
-      [25, 12, 1.0, '#fde68a'],
-    ];
+    const charms: Array<[number, number, number, string]> = isGoldTree
+      ? [
+          [14, 33, 1.25, '#fde047'],
+          [23, 33, 1.4, '#fef08a'],
+          [32, 32, 1.25, '#fbbf24'],
+          [21, 27, 1.2, '#fde68a'],
+          [29, 25, 1.3, '#f59e0b'],
+          [22, 20, 1.15, '#fef08a'],
+          [30, 18, 1.2, '#fde047'],
+          [25, 12, 1.05, '#fef3c7'],
+        ]
+      : [
+          [14, 33, 1.2, '#f9a8d4'],
+          [23, 33, 1.35, '#fde68a'],
+          [32, 32, 1.2, '#67e8f9'],
+          [21, 27, 1.15, '#d8b4fe'],
+          [29, 25, 1.25, '#fde68a'],
+          [22, 20, 1.1, '#f9a8d4'],
+          [30, 18, 1.15, '#67e8f9'],
+          [25, 12, 1.0, '#fde68a'],
+        ];
     const renderFourPoint = (x: number, y: number, r: number, key: string) => {
       const inner = r * 0.28;
       const d = `M${x} ${y - r} L${x + inner} ${y - inner} L${x + r} ${y} L${x + inner} ${y + inner} L${x} ${y + r} L${x - inner} ${y + inner} L${x - r} ${y} L${x - inner} ${y - inner} Z`;
       return <path key={key} d={d} fill="#fff7cc" stroke="#f59e0b" strokeWidth="0.22" />;
     };
     const renderSnowflake = (x: number, y: number, r: number, key: string) => (
-      <g key={key} stroke="#e0f2fe" strokeWidth="0.7" strokeLinecap="round">
+      <g key={key} stroke={isGoldTree ? '#fef08a' : '#e0f2fe'} strokeWidth="0.7" strokeLinecap="round">
         <line x1={x} y1={y - r} x2={x} y2={y + r} />
         <line x1={x - r * 0.86} y1={y - r * 0.5} x2={x + r * 0.86} y2={y + r * 0.5} />
         <line x1={x - r * 0.86} y1={y + r * 0.5} x2={x + r * 0.86} y2={y - r * 0.5} />
@@ -448,9 +462,9 @@ export function CompositionPresetPreview({
         </defs>
         {/* Festive glowing ornament/bokeh dots along the spiral */}
         {charms.map(([x, y, r, hex], i) => (
-          <circle key={`d-${i}`} cx={x} cy={y} r={r} fill={hex} fillOpacity={0.78} />
+          <circle key={`d-${i}`} cx={x} cy={y} r={r} fill={hex} fillOpacity={0.82} />
         ))}
-        {/* Icy winter snowflakes */}
+        {/* Icy winter or golden crystal snowflakes */}
         {snowflakes.map(([x, y, r], i) => renderSnowflake(x, y, r, `sn-${i}`))}
         {/* Golden 4-point sparkles */}
         {sparkles.map(([x, y, r], i) => renderFourPoint(x, y, r, `sp-${i}`))}

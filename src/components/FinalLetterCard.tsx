@@ -5,6 +5,7 @@ import type { EditableCardTarget, EditableTextField } from '../preview/previewPr
 import {
   GLOW_COLORS,
   computeTextBlockMarginLeftPct,
+  formatRecipientPhrase,
   isDefaultStarTextStyle,
   resolveCardColors,
   resolveCardTheme,
@@ -209,7 +210,9 @@ export function FinalLetterCard({
     project.finalTextStyle && !isDefaultSharedText
       ? resolvedText.color
       : project.cardColors?.textColor ??
-        (project.cardTheme ? cardColors.textColor : resolvedText.color);
+        (project.cardTheme || project.occasion === 'new_year'
+          ? cardColors.textColor
+          : resolvedText.color);
   const effectiveTextColor = resolveContrastSafeCardTextColor(
     rawTextColor,
     project,
@@ -447,7 +450,7 @@ export function FinalLetterCard({
             }`}
           >
             {/* 4 Golden/White Corner Scale Handles for Entire Final Card */}
-            {editMode && onBeginElementDrag && (
+            {editMode && onBeginElementDrag && selectedTarget === 'card' && (
               <>
                 {CARD_CORNERS.map((corner) => (
                   <button
@@ -590,9 +593,7 @@ export function FinalLetterCard({
                         title="Нажми, чтобы изменить имя получателя"
                         className="inline-flex items-center gap-1 rounded px-1 -mx-0.5 py-0.5 cursor-text hover:bg-black/10 transition-colors whitespace-normal break-words [overflow-wrap:anywhere] leading-snug"
                       >
-                        {project.recipientName.trim()
-                          ? `Для ${project.recipientName}`
-                          : 'Для кого?'}
+                        {formatRecipientPhrase(project.recipientName) || 'Для кого?'}
                       </span>
                     )}
 
@@ -648,8 +649,8 @@ export function FinalLetterCard({
                       fontFamily: isMinimalist ? sansFontMeta.cssFamily : undefined,
                     }}
                   >
-                    {project.recipientName
-                      ? `Для ${project.recipientName} · ${project.title}`
+                    {formatRecipientPhrase(project.recipientName)
+                      ? `${formatRecipientPhrase(project.recipientName)} · ${project.title}`
                       : project.title}
                   </p>
                 )}

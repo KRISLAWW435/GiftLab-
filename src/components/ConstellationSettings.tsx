@@ -334,6 +334,7 @@ export function ConstellationSettings({
                   >
                     <CompositionPresetPreview
                       preset={tpl.composition}
+                      variant={tpl.holidayVariant}
                       color={tpl.accentHex}
                       className="w-9 h-9 shrink-0 mt-0.5"
                     />
@@ -385,7 +386,10 @@ export function ConstellationSettings({
 
           {/* Constellation Composition Presets */}
           <div className="space-y-2.5 pt-2 border-t border-white/10">
-            <span className="gl-label block">Только перестроить форму</span>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="gl-label block">Только расстановка</span>
+              <span className="text-[10px] text-gl-text-muted">фигурки не меняются</span>
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {COMPOSITION_PRESETS.map((preset) => {
                 const active = (project.composition ?? 'free') === preset.id;
@@ -447,6 +451,11 @@ export function ConstellationSettings({
                           const nextStars = applyHolidayShapesForComposition(
                             project.stars,
                             project.composition ?? 'tree',
+                            'classic',
+                            {
+                              occasion: project.occasion,
+                              recipientName: project.recipientName,
+                            },
                           );
                           onChange({ stars: nextStars });
                         }}
@@ -504,7 +513,7 @@ export function ConstellationSettings({
                           onClick={() => onDeleteConnection(conn.id)}
                           title="Удалить связь"
                           aria-label={`Удалить связь ${fromName} — ${toName}`}
-                          className="gl-btn-icon !min-w-[28px] !min-h-[28px] !w-7 !h-7 !p-0 border-transparent bg-transparent text-gl-text-muted hover:text-rose-300 hover:bg-rose-500/15 shrink-0"
+                          className="gl-btn-icon !min-w-[34px] !min-h-[34px] !w-[34px] !h-[34px] !p-0 border-transparent bg-transparent text-gl-text-muted hover:text-rose-300 hover:bg-rose-500/15 shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -584,7 +593,7 @@ export function ConstellationSettings({
                 maxLength={40}
                 value={project.recipientName}
                 onChange={(e) => onChange({ recipientName: e.target.value })}
-                placeholder="Имя получателя"
+                placeholder="Например: мамы, Ани, друга"
                 className="gl-input"
               />
             </label>
@@ -792,33 +801,39 @@ export function ConstellationSettings({
             </div>
           )}
 
-          {/* 4 Cosmic Gradient Backgrounds */}
-          <div className="space-y-2">
-            <span className="gl-label block">Космический фон</span>
-            <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(COSMIC_PALETTES) as CosmicPaletteId[]).map((pid) => {
-                const pal = COSMIC_PALETTES[pid];
-                const active = project.paletteId === pid;
-                return (
-                  <button
-                    key={pid}
-                    type="button"
-                    data-selected={active}
-                    onClick={() => onChange({ paletteId: pid })}
-                    className="gl-choice p-2 text-left"
-                  >
-                    <div
-                      className="h-8 w-full rounded-lg mb-1.5 border border-white/15"
-                      style={{ background: pal.cssGradient }}
-                    />
-                    <div className="text-xs font-semibold text-gl-text leading-snug">
-                      {pal.name}
-                    </div>
-                  </button>
-                );
-              })}
+          {/* 4 Cosmic Gradient Backgrounds (hidden when a live New Year backdrop overrides the nebula) */}
+          {resolveHolidayBackdrop(project) === 'none' ? (
+            <div className="space-y-2">
+              <span className="gl-label block">Космический фон</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(COSMIC_PALETTES) as CosmicPaletteId[]).map((pid) => {
+                  const pal = COSMIC_PALETTES[pid];
+                  const active = project.paletteId === pid;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      data-selected={active}
+                      onClick={() => onChange({ paletteId: pid })}
+                      className="gl-choice p-2 text-left"
+                    >
+                      <div
+                        className="h-8 w-full rounded-lg mb-1.5 border border-white/15"
+                        style={{ background: pal.cssGradient }}
+                      />
+                      <div className="text-xs font-semibold text-gl-text leading-snug">
+                        {pal.name}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-gl-text-muted leading-snug">
+              Сейчас включён живой новогодний фон. Чтобы выбрать цветной космос, нажми выше «Обычный космос».
+            </p>
+          )}
 
           {/* Global Glow Color Palette */}
           <div className="space-y-2">
@@ -913,10 +928,7 @@ export function ConstellationSettings({
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        playOnLoadRef.current = false;
-                        onChange({ musicTrackId: track.id });
-                      }}
+                      onClick={() => handleSelectAndPlayTrack(track.id)}
                       className="flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2 text-xs font-semibold text-gl-text">
@@ -933,7 +945,7 @@ export function ConstellationSettings({
                         type="button"
                         onClick={() => handleSelectAndPlayTrack(track.id)}
                         title={playingThis ? 'Пауза' : 'Прослушать'}
-                        className="gl-btn-icon !min-w-[32px] !min-h-[32px] !w-8 !h-8 !p-0 shrink-0"
+                        className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0 shrink-0"
                       >
                         {playingThis ? (
                           <Pause className="w-3.5 h-3.5" />
@@ -955,10 +967,7 @@ export function ConstellationSettings({
                 >
                   <button
                     type="button"
-                    onClick={() => {
-                      playOnLoadRef.current = false;
-                      onChange({ musicTrackId: 'custom' });
-                    }}
+                    onClick={() => handleSelectAndPlayTrack('custom')}
                     className="flex-1 min-w-0 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2 text-xs font-semibold text-gl-text">
@@ -977,7 +986,7 @@ export function ConstellationSettings({
                       type="button"
                       onClick={() => handleSelectAndPlayTrack('custom')}
                       title={project.musicTrackId === 'custom' && isPlaying ? 'Пауза' : 'Прослушать'}
-                      className="gl-btn-icon !min-w-[32px] !min-h-[32px] !w-8 !h-8 !p-0"
+                      className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0"
                     >
                       {project.musicTrackId === 'custom' && isPlaying ? (
                         <Pause className="w-3.5 h-3.5" />
@@ -992,7 +1001,7 @@ export function ConstellationSettings({
                       onClick={handleRemoveCustomMusic}
                       title="Удалить свою музыку"
                       aria-label="Удалить свою музыку"
-                      className="gl-btn-icon !min-w-[32px] !min-h-[32px] !w-8 !h-8 !p-0 text-gl-text-muted hover:text-rose-300"
+                      className="gl-btn-icon !min-w-[36px] !min-h-[36px] !w-9 !h-9 !p-0 text-gl-text-muted hover:text-rose-300"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

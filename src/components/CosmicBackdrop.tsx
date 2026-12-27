@@ -3,6 +3,7 @@ import type { CosmicPaletteId } from '../types/project';
 
 interface CosmicBackdropProps {
   paletteId?: CosmicPaletteId;
+  paused?: boolean;
 }
 
 interface GlowOrbSpec {
@@ -86,10 +87,11 @@ const GLOW_ORBS: GlowOrbSpec[] = [
   },
 ];
 
-export function CosmicBackdrop({ paletteId = 'lavender' }: CosmicBackdropProps) {
+export function CosmicBackdrop({ paletteId = 'lavender', paused = false }: CosmicBackdropProps) {
   return (
     <div
       data-palette={paletteId}
+      data-paused={paused ? 'true' : undefined}
       aria-hidden="true"
       className="gl-cosmic-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >

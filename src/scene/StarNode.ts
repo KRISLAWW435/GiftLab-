@@ -570,19 +570,16 @@ export class StarNode {
       uNeonB: { value: neonB },
     };
 
-    // Sculpted refractive crystal PBR material (crisp glossy facets, controlled emission, rich specular reflection)
+    // Sculpted crystal PBR material (crisp glossy facets, controlled emission, rich specular reflection without double transmission pass)
     this.bodyMat = new THREE.MeshPhysicalMaterial({
       color: _tintA.clone(),
       emissive: glow.hex,
       emissiveIntensity: 0.12,
       transparent: true,
-      opacity: isSoftwareGl ? 0.9 : 0.96,
-      metalness: 0.62,
-      roughness: 0.07,
-      transmission: isSoftwareGl ? 0 : 0.6,
-      thickness: 1.05,
-      attenuationDistance: 1.35,
-      attenuationColor: new THREE.Color(glow.hex),
+      opacity: isSoftwareGl ? 0.88 : 0.86,
+      metalness: 0.52,
+      roughness: 0.08,
+      transmission: 0,
       ior: 1.88,
       reflectivity: 1.0,
       clearcoat: 1.0,
@@ -591,7 +588,7 @@ export class StarNode {
       specularColor: new THREE.Color('#ffffff'),
       iridescence: 0.72,
       iridescenceIOR: 1.52,
-      envMapIntensity: 1.05,
+      envMapIntensity: 1.15,
     });
 
     this.bodyMat.customProgramCacheKey = () => 'gl-crystal-neon-v2';
