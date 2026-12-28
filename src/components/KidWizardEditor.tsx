@@ -89,6 +89,7 @@ import { StarIllustrationView } from './StarIllustrationView';
 
 interface KidWizardEditorProps {
   project: ConstellationProject;
+  authorName?: string;
   saveState: 'saved' | 'saving';
   onUpdateProject: (updater: (prev: ConstellationProject) => ConstellationProject) => void;
   onBackToProjects: () => void;
@@ -384,6 +385,7 @@ function KidTaskBlock({
 
 export function KidWizardEditor({
   project,
+  authorName,
   saveState,
   onUpdateProject,
   onBackToProjects,
@@ -2485,6 +2487,7 @@ export function KidWizardEditor({
       {showExport && (
         <ExportModal
           project={exportSafeProject}
+          authorName={authorName}
           onClose={() => setShowExport(false)}
           onSelectStar={(starId) => {
             const nextIdx = Math.max(0, project.stars.findIndex((s) => s.id === starId));

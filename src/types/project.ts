@@ -72,6 +72,7 @@ export type EditorInteractionMode = 'arrange' | 'connect' | 'orbit';
 export type AgeMode = 'kid' | 'adult';
 
 export const AGE_MODE_STORAGE_KEY = 'giftlab_age_mode_v1';
+export const AUTHOR_NAME_STORAGE_KEY = 'giftlab_author_name_v1';
 
 export type RecipientPhase =
   | 'sealed'
@@ -330,6 +331,7 @@ export interface ConstellationProject {
   title: string;
   recipientName: string;
   senderName?: string;
+  authorName?: string;
   occasion: OccasionId;
   occasionLabel: string;
   paletteId: CosmicPaletteId;

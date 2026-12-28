@@ -9,6 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import { resolveMusicTrackName } from '../scene/paletteConfig';
+import {
+  buildVideoFileName,
+  buildZipFileName,
+  resolveExportAuthorName,
+} from '../services/exportFileName';
 import { exportProjectToMp4, type VideoExportProgress } from '../services/videoExporter';
 import { exportProjectToZip } from '../services/zipExporter';
 import {
@@ -19,12 +24,14 @@ import {
 
 interface ExportModalProps {
   project: ConstellationProject;
+  authorName?: string;
   onClose: () => void;
   onSelectStar: (starId: string) => void;
 }
 
 export function ExportModal({
   project,
+  authorName,
   onClose,
   onSelectStar,
 }: ExportModalProps) {
@@ -52,6 +59,9 @@ export function ExportModal({
   const hasFinal = project.finalMessage.trim().length > 0;
   const ready = canExportProject(project);
   const busy = exportingZip || exportingVideo;
+  const effectiveAuthorName = resolveExportAuthorName(project, authorName);
+  const previewVideoFileName = buildVideoFileName(project, authorName);
+  const previewZipFileName = buildZipFileName(project, authorName);
 
   const triggerDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -73,7 +83,7 @@ export function ExportModal({
     setExportingZip(true);
     setError(null);
     try {
-      const { blob, filename } = await exportProjectToZip(project);
+      const { blob, filename } = await exportProjectToZip(project, { authorName });
       triggerDownload(blob, filename);
       setDoneZipFile(filename);
     } catch (err) {
@@ -98,6 +108,7 @@ export function ExportModal({
         project,
         (info) => setVideoProgress(info),
         controller.signal,
+        { authorName },
       );
       triggerDownload(result.blob, result.filename);
       setDoneVideoFile(result.filename);
@@ -222,6 +233,11 @@ export function ExportModal({
                 финальная анимация{project.musicTrackId !== 'none' ? ' и музыка' : ''}.
                 Удобно отправить прямо в Telegram или WhatsApp.
               </p>
+              {effectiveAuthorName && (
+                <p className="text-[11px] text-violet-200/90 break-all">
+                  Файл: <span className="font-medium">{previewVideoFileName}</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -284,6 +300,11 @@ export function ExportModal({
             Удобнее всего открывать на компьютере: сохрани архив, распакуй папку и
             запусти index.html.
           </p>
+          {effectiveAuthorName && (
+            <p className="text-[11px] text-sky-200/90 break-all">
+              Архив: <span className="font-medium">{previewZipFileName}</span>
+            </p>
+          )}
           <div className="flex justify-end pt-0.5">
             <button
               type="button"

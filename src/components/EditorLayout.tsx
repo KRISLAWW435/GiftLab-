@@ -71,6 +71,7 @@ import { StarList } from './StarList';
 
 interface EditorLayoutProps {
   project: ConstellationProject;
+  authorName?: string;
   saveState: 'saved' | 'saving';
   onUpdateProject: (updater: (prev: ConstellationProject) => ConstellationProject) => void;
   onBackToProjects: () => void;
@@ -109,6 +110,7 @@ const STEP_KID_GUIDANCE: Record<WorkshopStepId, string> = {
 
 export function EditorLayout({
   project,
+  authorName,
   saveState,
   onUpdateProject,
   onBackToProjects,
@@ -1502,6 +1504,7 @@ export function EditorLayout({
       {showExport && (
         <ExportModal
           project={project}
+          authorName={authorName}
           onClose={() => setShowExport(false)}
           onSelectStar={(starId) => {
             const targetIdx = Math.max(0, project.stars.findIndex((s) => s.id === starId));

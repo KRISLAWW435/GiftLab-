@@ -30,6 +30,7 @@ import {
   drawRoundedRectPath,
 } from './cardCanvasRenderer';
 import { getImageBlob } from './database';
+import { buildVideoFileName } from './exportFileName';
 import { resolveProjectMusicForExport } from './musicEngine';
 
 export interface VideoExportProgress {
@@ -52,15 +53,6 @@ const FRAME_DT = 1 / VIDEO_FPS;
 const VIDEO_BITRATE = 3_400_000;
 const AUDIO_SAMPLE_RATE = 44100;
 const AUDIO_CHANNELS = 2;
-
-function sanitizeFileSlug(raw: string): string {
-  const cleaned = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-zа-яё0-9]+/gi, '-')
-    .replace(/^-+|-+$/g, '');
-  return cleaned || 'constellation-gift';
-}
 
 function easeOutCubic(t: number): number {
   const x = Math.max(0, Math.min(1, t));
@@ -1212,6 +1204,7 @@ export async function exportProjectToMp4(
   project: ConstellationProject,
   onProgress?: (info: VideoExportProgress) => void,
   signal?: AbortSignal,
+  options?: { authorName?: string },
 ): Promise<VideoExportResult> {
   const checkAbort = () => {
     if (signal?.aborted) {
@@ -1587,7 +1580,7 @@ export async function exportProjectToMp4(
     muxer.finalize();
 
     const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-    const filename = `${sanitizeFileSlug(project.title || project.recipientName || 'gift')}-phone-720p.mp4`;
+    const filename = buildVideoFileName(project, options?.authorName);
 
     onProgress?.({ progress: 1, stageLabel: 'Готово!' });
     return {

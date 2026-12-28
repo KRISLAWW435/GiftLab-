@@ -28,6 +28,8 @@ interface ProjectStartProps {
   ageMode: AgeMode;
   projects: ConstellationProject[];
   loading: boolean;
+  authorName: string;
+  onAuthorNameChange: (name: string) => void;
   onSwitchAgeMode: (mode: AgeMode) => void;
   onCreateProject: (project: ConstellationProject) => void;
   onOpenProject: (project: ConstellationProject) => void;
@@ -54,6 +56,8 @@ export function ProjectStart({
   ageMode,
   projects,
   loading,
+  authorName,
+  onAuthorNameChange,
   onSwitchAgeMode,
   onCreateProject,
   onOpenProject,
@@ -69,6 +73,7 @@ export function ProjectStart({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const isKidMode = ageMode === 'kid';
+  const hasAuthorName = authorName.trim().length > 0;
   const activePreset =
     OCCASION_PRESETS.find((p) => p.id === selectedOccasion) ?? OCCASION_PRESETS[0];
   const activeShapeTpl =
@@ -84,6 +89,8 @@ export function ProjectStart({
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedAuthor = authorName.trim();
+    if (!trimmedAuthor) return;
     const project = createNewProject(
       selectedOccasion,
       titleInput.trim() || activePreset.defaultTitle,
@@ -91,7 +98,7 @@ export function ProjectStart({
       activeShapeTpl.composition,
       { shapeTemplateId: activeShapeTpl.id },
     );
-    onCreateProject(project);
+    onCreateProject({ ...project, authorName: trimmedAuthor });
   };
 
   const formatDate = (ts: number) =>
@@ -225,15 +232,42 @@ export function ProjectStart({
                 </div>
               </div>
 
-              <div className="pt-1">
+              <label className="block space-y-1.5">
+                <span className="text-base font-semibold text-gl-text block">
+                  3. Твоё имя и фамилия <span className="text-amber-300">*</span>
+                </span>
+                <input
+                  type="text"
+                  data-testid="start-author-name-input"
+                  required
+                  maxLength={60}
+                  value={authorName}
+                  onChange={(e) => onAuthorNameChange(e.target.value)}
+                  placeholder="Например: Иван Петров"
+                  className="gl-input !min-h-[52px] !text-base"
+                />
+                <span className="text-xs text-gl-text-muted block">
+                  {hasAuthorName
+                    ? 'Добавится автоматически при скачивании архива и видео.'
+                    : 'Обязательно впиши имя и фамилию, чтобы создать открытку.'}
+                </span>
+              </label>
+
+              <div className="pt-1 space-y-2">
                 <button
                   type="submit"
                   data-testid="create-project-submit"
+                  disabled={!hasAuthorName}
                   className="gl-btn-primary w-full !min-h-[56px] text-base sm:text-lg"
                 >
                   <span>Начать создавать открытку</span>
                   <ArrowRight className="w-5 h-5" />
                 </button>
+                {!hasAuthorName && (
+                  <p className="text-center text-xs text-amber-200/90">
+                    Чтобы кнопка стала активной, сначала впиши имя и фамилию.
+                  </p>
+                )}
               </div>
             </form>
           </section>
@@ -323,6 +357,25 @@ export function ProjectStart({
                 </label>
               </div>
 
+              <label className="block space-y-1.5">
+                <span className="gl-label block">
+                  Имя и фамилия автора <span className="text-amber-300">*</span>{' '}
+                  <span className="font-normal text-gl-text-muted">
+                    (обязательно — добавится в имя файла архива и видео)
+                  </span>
+                </span>
+                <input
+                  type="text"
+                  data-testid="start-author-name-input"
+                  required
+                  maxLength={60}
+                  value={authorName}
+                  onChange={(e) => onAuthorNameChange(e.target.value)}
+                  placeholder="Например: Иван Петров"
+                  className="gl-input"
+                />
+              </label>
+
               {/* Constellation Shapes */}
               <div className="space-y-2">
                 <span className="gl-label block">Форма созвездия</span>
@@ -366,10 +419,18 @@ export function ProjectStart({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                {!hasAuthorName ? (
+                  <span className="text-xs text-amber-200/90">
+                    Чтобы создать открытку, сначала впиши имя и фамилию.
+                  </span>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="submit"
                   data-testid="create-project-submit"
+                  disabled={!hasAuthorName}
                   className="gl-btn-primary px-7"
                 >
                   <Plus className="w-4 h-4" />

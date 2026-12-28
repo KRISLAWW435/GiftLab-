@@ -1,12 +1,21 @@
-import { Compass, Sparkles } from 'lucide-react';
+import { Compass, Sparkles, UserRound } from 'lucide-react';
 import type { AgeMode } from '../types/project';
 
 interface AgeGateProps {
   projectCount: number;
+  authorName: string;
+  onAuthorNameChange: (name: string) => void;
   onSelectMode: (mode: AgeMode) => void;
 }
 
-export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
+export function AgeGate({
+  projectCount,
+  authorName,
+  onAuthorNameChange,
+  onSelectMode,
+}: AgeGateProps) {
+  const hasAuthorName = authorName.trim().length > 0;
+
   return (
     <div
       data-testid="age-gate-screen"
@@ -25,7 +34,7 @@ export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
       </header>
 
       <main className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-8 sm:py-12">
-        <div className="w-full max-w-4xl space-y-8">
+        <div className="w-full max-w-4xl space-y-7">
           <div className="text-center space-y-3 max-w-2xl mx-auto">
             <h1 className="gl-title-display font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold leading-[1.15] [text-wrap:balance] text-white">
               Выбери, как удобно создавать открытку
@@ -35,13 +44,49 @@ export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
             </p>
           </div>
 
+          {/* Author Full Name (required before creating a card; added automatically to downloaded filenames) */}
+          <div className="gl-card p-4 sm:p-5 max-w-xl mx-auto">
+            <label className="block space-y-2">
+              <div className="flex items-center gap-2">
+                <UserRound className="w-4 h-4 text-violet-300 shrink-0" />
+                <span className="text-sm sm:text-base font-semibold text-white">
+                  Твоё имя и фамилия <span className="text-amber-300">*</span>
+                </span>
+                <span className="text-xs text-amber-200/90">обязательно</span>
+              </div>
+              <input
+                type="text"
+                data-testid="age-gate-author-name"
+                required
+                maxLength={60}
+                value={authorName}
+                onChange={(e) => onAuthorNameChange(e.target.value)}
+                placeholder="Например: Иван Петров"
+                className="gl-input !min-h-[48px] !text-base"
+              />
+              <p className="text-xs text-gl-text-muted">
+                {hasAuthorName
+                  ? 'Автоматически добавится в название файла при скачивании ZIP-архива и видео.'
+                  : 'Впиши имя и фамилию, чтобы выбрать режим и создать открытку.'}
+              </p>
+            </label>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Card 1: 7-12 years (Kid Step-by-Step Wizard) */}
             <button
               type="button"
               data-testid="age-mode-kid"
-              onClick={() => onSelectMode('kid')}
-              className="gl-card gl-card-interactive p-6 sm:p-8 text-left flex flex-col justify-between gap-6 cursor-pointer group hover:border-violet-300/60"
+              disabled={!hasAuthorName}
+              onClick={() => {
+                if (!hasAuthorName) return;
+                onSelectMode('kid');
+              }}
+              className={`gl-card p-6 sm:p-8 text-left flex flex-col justify-between gap-6 transition-opacity ${
+                hasAuthorName
+                  ? 'gl-card-interactive cursor-pointer group hover:border-violet-300/60'
+                  : 'opacity-55 cursor-not-allowed'
+              }`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-4">
@@ -70,7 +115,11 @@ export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
               </div>
 
               <div className="pt-2">
-                <span className="gl-btn-primary w-full text-base min-h-[52px]">
+                <span
+                  className={`gl-btn-primary w-full text-base min-h-[52px] ${
+                    hasAuthorName ? '' : 'opacity-45'
+                  }`}
+                >
                   Выбрать режим 7–12 лет
                 </span>
               </div>
@@ -80,8 +129,16 @@ export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
             <button
               type="button"
               data-testid="age-mode-adult"
-              onClick={() => onSelectMode('adult')}
-              className="gl-card gl-card-interactive p-6 sm:p-8 text-left flex flex-col justify-between gap-6 cursor-pointer group hover:border-sky-300/50"
+              disabled={!hasAuthorName}
+              onClick={() => {
+                if (!hasAuthorName) return;
+                onSelectMode('adult');
+              }}
+              className={`gl-card p-6 sm:p-8 text-left flex flex-col justify-between gap-6 transition-opacity ${
+                hasAuthorName
+                  ? 'gl-card-interactive cursor-pointer group hover:border-sky-300/50'
+                  : 'opacity-55 cursor-not-allowed'
+              }`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-4">
@@ -110,7 +167,11 @@ export function AgeGate({ projectCount, onSelectMode }: AgeGateProps) {
               </div>
 
               <div className="pt-2">
-                <span className="gl-btn-secondary w-full text-base min-h-[52px] text-white border-white/25">
+                <span
+                  className={`gl-btn-secondary w-full text-base min-h-[52px] text-white border-white/25 ${
+                    hasAuthorName ? '' : 'opacity-45'
+                  }`}
+                >
                   Выбрать режим 13+ лет
                 </span>
               </div>

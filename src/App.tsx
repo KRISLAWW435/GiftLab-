@@ -18,6 +18,7 @@ import {
   listProjects,
   saveProject,
 } from './services/database';
+import { readSavedAuthorName, saveAuthorName } from './services/exportFileName';
 import type {
   EditableCardTarget,
   EditableTextField,
@@ -360,6 +361,7 @@ function PreviewIframeHost({
 
 function StudioApp() {
   const [ageMode, setAgeMode] = useState<AgeMode | null>(() => readInitialAgeMode());
+  const [authorName, setAuthorName] = useState<string>(() => readSavedAuthorName());
   const [projects, setProjects] = useState<ConstellationProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [screen, setScreen] = useState<AppScreen>('start');
@@ -372,6 +374,11 @@ function StudioApp() {
   const saveTimerRef = useRef<number | null>(null);
   const editVersionRef = useRef(0);
   const previewReturnScreenRef = useRef<'start' | 'editor'>('start');
+
+  const handleAuthorNameChange = useCallback((name: string) => {
+    setAuthorName(name);
+    saveAuthorName(name);
+  }, []);
 
   const handleSelectAgeMode = useCallback((mode: AgeMode) => {
     setAgeMode(mode);
@@ -511,6 +518,8 @@ function StudioApp() {
         {ageMode === null ? (
           <AgeGate
             projectCount={projects.length}
+            authorName={authorName}
+            onAuthorNameChange={handleAuthorNameChange}
             onSelectMode={handleSelectAgeMode}
           />
         ) : screen === 'preview' && activeProject ? (
@@ -531,6 +540,7 @@ function StudioApp() {
           ageMode === 'kid' ? (
             <KidWizardEditor
               project={activeProject}
+              authorName={authorName}
               saveState={saveState}
               onUpdateProject={handleUpdateProject}
               onBackToProjects={async () => {
@@ -542,6 +552,7 @@ function StudioApp() {
           ) : (
             <EditorLayout
               project={activeProject}
+              authorName={authorName}
               saveState={saveState}
               onUpdateProject={handleUpdateProject}
               onBackToProjects={async () => {
@@ -560,6 +571,8 @@ function StudioApp() {
             ageMode={ageMode}
             projects={projects}
             loading={loading}
+            authorName={authorName}
+            onAuthorNameChange={handleAuthorNameChange}
             onSwitchAgeMode={handleSelectAgeMode}
             onCreateProject={handleCreateProject}
             onOpenProject={handleOpenProject}

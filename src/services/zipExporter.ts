@@ -8,6 +8,7 @@ import {
 } from '../scene/paletteConfig';
 import type { BuiltinIllustrationId, ConstellationProject } from '../types/project';
 import { getImageBlob } from './database';
+import { buildZipFileName } from './exportFileName';
 import { bundleFontsForZip } from './localFonts';
 import { resolveProjectMusicForExport } from './musicEngine';
 import runtimeBundle from '../standalone/runtime.bundle.txt?raw';
@@ -28,14 +29,6 @@ function safeJsonForScriptTag(obj: unknown): string {
     .replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
-}
-
-function sanitizeFileName(name: string): string {
-  const cleaned = name
-    .trim()
-    .replace(/[\\/:*?"<>|]+/g, '')
-    .replace(/\s+/g, '_');
-  return cleaned || 'Моё_созвездие';
 }
 
 const STANDALONE_CSS = `
@@ -236,6 +229,7 @@ const STANDALONE_CSS = `
 
 export async function exportProjectToZip(
   project: ConstellationProject,
+  options?: { authorName?: string },
 ): Promise<{ blob: Blob; filename: string }> {
   const zip = new JSZip();
   const assetsFolder = zip.folder('assets')!;
@@ -378,6 +372,6 @@ export async function exportProjectToZip(
 
   return {
     blob,
-    filename: `${sanitizeFileName(project.title)}.zip`,
+    filename: buildZipFileName(project, options?.authorName),
   };
 }
